@@ -5,6 +5,7 @@ import { sanitizeText } from '../lib/sanitize.js';
 import { downloadCSV, toCSV } from '../lib/csv.js';
 import { seedCategoriesIfEmpty } from '../db/seed.js';
 import { loadDemoData } from '../db/demo.js';
+import { categoryInitial, categoryStyle } from '../lib/categoryColor.js';
 
 const CSV_COLUMNS = [
   { label: 'date', get: (r) => r.date },
@@ -86,12 +87,15 @@ export default function Settings() {
   }
 
   return (
-    <section className="space-y-6">
+    <section className="space-y-6 max-w-4xl">
       <h1 className="text-xl font-semibold">Settings</h1>
 
-      <div className="bg-white rounded-xl2 shadow-card p-5">
-        <h2 className="font-semibold mb-4">Categories</h2>
-
+      <Panel
+        title="Categories"
+        subtitle="Group income and expenses for cleaner reports."
+        accent="brand"
+        icon={<Icon path="M4 6h16M4 12h10M4 18h6" />}
+      >
         <form onSubmit={handleAddCategory} className="flex flex-wrap gap-2 mb-4">
           <input
             type="text"
@@ -120,53 +124,54 @@ export default function Settings() {
 
         <div className="grid gap-4 sm:grid-cols-2">
           {[
-            { title: 'Income', list: income, accent: 'emerald' },
-            { title: 'Expense', list: expense, accent: 'rose' },
-          ].map(({ title, list, accent }) => (
+            { title: 'Income', list: income, dot: 'bg-emerald-500' },
+            { title: 'Expense', list: expense, dot: 'bg-rose-500' },
+          ].map(({ title, list, dot }) => (
             <div key={title}>
-              <h3 className="text-[11px] uppercase tracking-wider text-slate-500 mb-1.5">
+              <h3 className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-slate-500 mb-2">
+                <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
                 {title}
+                <span className="text-slate-400 normal-case tracking-normal">({list.length})</span>
               </h3>
               {list.length === 0 ? (
                 <p className="text-sm text-slate-500">None.</p>
               ) : (
-                <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
-                  {list.map((c) => (
-                    <li
-                      key={c.id}
-                      className="flex items-center justify-between px-3 py-2 text-sm"
-                    >
-                      <span className="flex items-center gap-2">
-                        <span
-                          className={`w-1.5 h-1.5 rounded-full ${
-                            accent === 'emerald' ? 'bg-emerald-500' : 'bg-rose-500'
-                          }`}
-                        />
-                        {c.name}
-                      </span>
-                      <button
-                        onClick={() => handleDeleteCategory(c)}
-                        className="text-slate-300 hover:text-rose-600 text-xs"
-                        aria-label="Delete"
+                <ul className="flex flex-wrap gap-1.5">
+                  {list.map((c) => {
+                    const style = categoryStyle(c.name);
+                    return (
+                      <li
+                        key={c.id}
+                        className={`group inline-flex items-center gap-1.5 ${style.bg} ${style.text} rounded-full pl-1 pr-2 py-1 text-xs`}
                       >
-                        ✕
-                      </button>
-                    </li>
-                  ))}
+                        <span className="w-5 h-5 rounded-full bg-white/70 grid place-items-center font-semibold">
+                          {categoryInitial(c.name)}
+                        </span>
+                        <span>{c.name}</span>
+                        <button
+                          onClick={() => handleDeleteCategory(c)}
+                          className="opacity-50 hover:opacity-100 ml-0.5"
+                          aria-label={`Delete ${c.name}`}
+                        >
+                          ✕
+                        </button>
+                      </li>
+                    );
+                  })}
                 </ul>
               )}
             </div>
           ))}
         </div>
-      </div>
+      </Panel>
 
-      <div className="bg-white rounded-xl2 shadow-card p-5">
-        <h2 className="font-semibold mb-2">Demo data</h2>
-        <p className="text-sm text-slate-600 mb-3">
-          Replace your transactions with ~6 months of realistic sample data to preview
-          the dashboard and reports.
-        </p>
-        <div className="flex items-center gap-3">
+      <Panel
+        title="Demo data"
+        subtitle="Preview the dashboard with realistic sample transactions."
+        accent="violet"
+        icon={<Icon path="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9zM12 7v5l3 2" />}
+      >
+        <div className="flex flex-wrap items-center gap-3">
           <button
             onClick={handleLoadDemo}
             className="bg-brand-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-brand-700"
@@ -175,27 +180,32 @@ export default function Settings() {
           </button>
           {demoStatus && <span className="text-sm text-emerald-700">{demoStatus}</span>}
         </div>
-      </div>
-
-      <div className="bg-white rounded-xl2 shadow-card p-5">
-        <h2 className="font-semibold mb-2">Export</h2>
-        <p className="text-sm text-slate-600 mb-3">
-          Download every transaction as CSV. Safe to run any time.
+        <p className="text-xs text-slate-500 mt-3">
+          Overwrites existing transactions. Categories are preserved.
         </p>
+      </Panel>
+
+      <Panel
+        title="Export"
+        subtitle="Download every transaction as CSV."
+        accent="emerald"
+        icon={<Icon path="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" />}
+      >
         <button
           onClick={handleExport}
-          className="bg-brand-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-brand-700"
+          className="bg-slate-900 text-white text-sm rounded-lg px-4 py-2 hover:bg-slate-800 inline-flex items-center gap-2"
         >
+          <Icon path="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" className="w-4 h-4" />
           Export CSV
         </button>
-      </div>
+      </Panel>
 
-      <div className="bg-card-expense rounded-xl2 shadow-card p-5">
-        <h2 className="font-semibold text-rose-700 mb-2">Danger zone</h2>
-        <p className="text-sm text-slate-600 mb-3">
-          Permanently delete all transactions and categories. Default categories will be
-          re-seeded.
-        </p>
+      <Panel
+        title="Danger zone"
+        subtitle="Permanently delete all transactions and categories."
+        accent="rose"
+        icon={<Icon path="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01" />}
+      >
         {!confirmClear ? (
           <button
             onClick={() => setConfirmClear(true)}
@@ -234,7 +244,39 @@ export default function Settings() {
             </div>
           </div>
         )}
-      </div>
+      </Panel>
     </section>
+  );
+}
+
+const ACCENT_CHIP = {
+  brand: 'bg-brand-100 text-brand-700',
+  emerald: 'bg-emerald-100 text-emerald-700',
+  violet: 'bg-violet-100 text-violet-700',
+  rose: 'bg-rose-100 text-rose-700',
+};
+
+function Panel({ title, subtitle, icon, accent = 'brand', children }) {
+  return (
+    <div className="bg-white rounded-xl2 shadow-card overflow-hidden">
+      <div className="flex items-start gap-3 p-5 pb-4">
+        <span className={`w-9 h-9 rounded-lg grid place-items-center shrink-0 ${ACCENT_CHIP[accent]}`}>
+          {icon}
+        </span>
+        <div className="min-w-0">
+          <h2 className="font-semibold leading-tight">{title}</h2>
+          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+        </div>
+      </div>
+      <div className="px-5 pb-5">{children}</div>
+    </div>
+  );
+}
+
+function Icon({ path, className = 'w-4 h-4' }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className}>
+      <path d={path} strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
   );
 }

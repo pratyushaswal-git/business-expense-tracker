@@ -9,9 +9,23 @@ const MONTH_LABELS = [
 export const CURRENCY = 'INR';
 
 export function fmtCurrency(n) {
+  // Hide paise unless non-zero — keeps large amounts compact (₹20,000 not ₹20,000.00).
   return new Intl.NumberFormat(undefined, {
     style: 'currency',
     currency: CURRENCY,
+    minimumFractionDigits: 0,
+    maximumFractionDigits: 2,
+  }).format(n || 0);
+}
+
+// Short form for tight spaces (chart legends, metric cards on small screens).
+// "₹20K", "₹1.2L", "₹2.5Cr" with Indian locale.
+export function fmtCurrencyCompact(n) {
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: CURRENCY,
+    notation: 'compact',
+    maximumFractionDigits: 1,
   }).format(n || 0);
 }
 

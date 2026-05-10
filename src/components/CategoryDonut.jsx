@@ -45,15 +45,20 @@ export default function CategoryDonut({ data }) {
           </PieChart>
         </ResponsiveContainer>
       </div>
-      <ul className="w-full space-y-2 text-sm">
+      <ul className="w-full min-w-0 space-y-2 text-sm">
         {data.map((d, i) => (
-          <li key={d.name} className="flex items-center gap-2">
+          <li key={d.name} className="flex items-center gap-2 min-w-0">
             <span
               className="w-2.5 h-2.5 rounded-sm shrink-0"
               style={{ backgroundColor: DONUT_COLORS[i % DONUT_COLORS.length] }}
             />
-            <span className="text-slate-700 flex-1 truncate">{d.name}</span>
-            <span className="tabular-nums text-slate-900 font-medium">
+            <span className="text-slate-700 flex-1 truncate min-w-0" title={d.name}>
+              {d.name}
+            </span>
+            <span
+              className="tabular-nums text-slate-900 font-medium whitespace-nowrap shrink-0"
+              title={fmtCurrency(d.value)}
+            >
               {fmtCurrency(d.value)}
             </span>
           </li>

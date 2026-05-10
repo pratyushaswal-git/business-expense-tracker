@@ -1,4 +1,6 @@
-import { fmtCurrency } from '../lib/period.js';
+import { fmtCurrency, fmtCurrencyCompact } from '../lib/period.js';
+
+const LARGE_THRESHOLD = 100000; // ≥ 1L → switch to compact display, exact in tooltip
 
 const ACCENTS = {
   income: {
@@ -43,8 +45,11 @@ export default function MetricCard({ label, value, delta, accent = 'net', icon }
         </span>
         <span className="text-sm text-slate-700 font-medium truncate">{label}</span>
       </div>
-      <div className={`text-2xl sm:text-[26px] font-semibold tabular-nums leading-tight ${a.ink}`}>
-        {fmtCurrency(value)}
+      <div
+        className={`text-2xl sm:text-[26px] font-semibold tabular-nums leading-tight truncate ${a.ink}`}
+        title={fmtCurrency(value)}
+      >
+        {Math.abs(value) >= LARGE_THRESHOLD ? fmtCurrencyCompact(value) : fmtCurrency(value)}
       </div>
       {delta != null && (
         <div className={`text-xs ${deltaColor}`}>

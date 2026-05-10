@@ -4,6 +4,7 @@ import { db, LOCAL_USER_ID } from '../db/db.js';
 import { sanitizeText } from '../lib/sanitize.js';
 import { downloadCSV, toCSV } from '../lib/csv.js';
 import { seedCategoriesIfEmpty } from '../db/seed.js';
+import { loadDemoData } from '../db/demo.js';
 
 const CSV_COLUMNS = [
   { label: 'date', get: (r) => r.date },
@@ -20,6 +21,7 @@ export default function Settings() {
   const [catError, setCatError] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearInput, setClearInput] = useState('');
+  const [demoStatus, setDemoStatus] = useState('');
 
   const income = categories
     .filter((c) => c.type === 'income')
@@ -59,6 +61,17 @@ export default function Settings() {
     const csv = toCSV(rows, CSV_COLUMNS);
     const today = new Date().toISOString().slice(0, 10);
     downloadCSV(`expense-tracker-${today}.csv`, csv);
+  }
+
+  async function handleLoadDemo() {
+    const ok = window.confirm(
+      'Replace your transactions with ~6 months of sample data? This will overwrite existing transactions but keep your categories.',
+    );
+    if (!ok) return;
+    setDemoStatus('Loading…');
+    const count = await loadDemoData();
+    setDemoStatus(`Loaded ${count} sample transactions.`);
+    setTimeout(() => setDemoStatus(''), 3000);
   }
 
   async function handleClearAll() {
@@ -144,6 +157,23 @@ export default function Settings() {
               )}
             </div>
           ))}
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl2 shadow-card p-5">
+        <h2 className="font-semibold mb-2">Demo data</h2>
+        <p className="text-sm text-slate-600 mb-3">
+          Replace your transactions with ~6 months of realistic sample data to preview
+          the dashboard and reports.
+        </p>
+        <div className="flex items-center gap-3">
+          <button
+            onClick={handleLoadDemo}
+            className="bg-brand-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-brand-700"
+          >
+            Load demo data
+          </button>
+          {demoStatus && <span className="text-sm text-emerald-700">{demoStatus}</span>}
         </div>
       </div>
 

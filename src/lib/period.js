@@ -6,7 +6,7 @@ const MONTH_LABELS = [
   'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
 ];
 
-export const CURRENCY = 'USD';
+export const CURRENCY = 'INR';
 
 export function fmtCurrency(n) {
   return new Intl.NumberFormat(undefined, {

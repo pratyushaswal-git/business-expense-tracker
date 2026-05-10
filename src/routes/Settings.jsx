@@ -21,8 +21,12 @@ export default function Settings() {
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearInput, setClearInput] = useState('');
 
-  const income = categories.filter((c) => c.type === 'income').sort((a, b) => a.name.localeCompare(b.name));
-  const expense = categories.filter((c) => c.type === 'expense').sort((a, b) => a.name.localeCompare(b.name));
+  const income = categories
+    .filter((c) => c.type === 'income')
+    .sort((a, b) => a.name.localeCompare(b.name));
+  const expense = categories
+    .filter((c) => c.type === 'expense')
+    .sort((a, b) => a.name.localeCompare(b.name));
 
   async function handleAddCategory(e) {
     e.preventDefault();
@@ -70,10 +74,10 @@ export default function Settings() {
 
   return (
     <section className="space-y-6">
-      <h1 className="text-2xl font-semibold">Settings</h1>
+      <h1 className="text-xl font-semibold">Settings</h1>
 
-      <div className="bg-white border border-slate-200 rounded-lg p-4">
-        <h2 className="font-medium mb-3">Categories</h2>
+      <div className="bg-white rounded-xl2 shadow-card p-5">
+        <h2 className="font-semibold mb-4">Categories</h2>
 
         <form onSubmit={handleAddCategory} className="flex flex-wrap gap-2 mb-4">
           <input
@@ -82,47 +86,54 @@ export default function Settings() {
             onChange={(e) => setNewName(e.target.value)}
             placeholder="New category name"
             maxLength={40}
-            className="flex-1 min-w-[180px] border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+            className="flex-1 min-w-[180px] border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-400"
           />
           <select
             value={newType}
             onChange={(e) => setNewType(e.target.value)}
-            className="border border-slate-300 rounded-md px-2 py-1.5 text-sm bg-white"
+            className="border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white"
           >
             <option value="expense">Expense</option>
             <option value="income">Income</option>
           </select>
           <button
             type="submit"
-            className="bg-slate-900 text-white text-sm rounded-md px-3 py-1.5 hover:bg-slate-800"
+            className="bg-brand-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-brand-700"
           >
             Add
           </button>
         </form>
-        {catError && <p className="text-sm text-red-600 mb-3">{catError}</p>}
+        {catError && <p className="text-sm text-rose-600 mb-3">{catError}</p>}
 
         <div className="grid gap-4 sm:grid-cols-2">
           {[
-            { title: 'Income', list: income },
-            { title: 'Expense', list: expense },
-          ].map(({ title, list }) => (
+            { title: 'Income', list: income, accent: 'emerald' },
+            { title: 'Expense', list: expense, accent: 'rose' },
+          ].map(({ title, list, accent }) => (
             <div key={title}>
-              <h3 className="text-xs uppercase tracking-wide text-slate-500 mb-1">
+              <h3 className="text-[11px] uppercase tracking-wider text-slate-500 mb-1.5">
                 {title}
               </h3>
               {list.length === 0 ? (
                 <p className="text-sm text-slate-500">None.</p>
               ) : (
-                <ul className="divide-y divide-slate-100 border border-slate-200 rounded-md">
+                <ul className="divide-y divide-slate-100 border border-slate-200 rounded-lg overflow-hidden">
                   {list.map((c) => (
                     <li
                       key={c.id}
-                      className="flex items-center justify-between px-3 py-1.5 text-sm"
+                      className="flex items-center justify-between px-3 py-2 text-sm"
                     >
-                      <span>{c.name}</span>
+                      <span className="flex items-center gap-2">
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            accent === 'emerald' ? 'bg-emerald-500' : 'bg-rose-500'
+                          }`}
+                        />
+                        {c.name}
+                      </span>
                       <button
                         onClick={() => handleDeleteCategory(c)}
-                        className="text-slate-400 hover:text-rose-600 text-xs"
+                        className="text-slate-300 hover:text-rose-600 text-xs"
                         aria-label="Delete"
                       >
                         ✕
@@ -136,29 +147,29 @@ export default function Settings() {
         </div>
       </div>
 
-      <div className="bg-white border border-slate-200 rounded-lg p-4">
-        <h2 className="font-medium mb-2">Export</h2>
+      <div className="bg-white rounded-xl2 shadow-card p-5">
+        <h2 className="font-semibold mb-2">Export</h2>
         <p className="text-sm text-slate-600 mb-3">
           Download every transaction as CSV. Safe to run any time.
         </p>
         <button
           onClick={handleExport}
-          className="bg-slate-900 text-white text-sm rounded-md px-3 py-1.5 hover:bg-slate-800"
+          className="bg-brand-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-brand-700"
         >
           Export CSV
         </button>
       </div>
 
-      <div className="bg-white border border-rose-200 rounded-lg p-4">
-        <h2 className="font-medium text-rose-700 mb-2">Danger zone</h2>
+      <div className="bg-card-expense rounded-xl2 shadow-card p-5">
+        <h2 className="font-semibold text-rose-700 mb-2">Danger zone</h2>
         <p className="text-sm text-slate-600 mb-3">
-          Permanently delete all transactions and categories. Default categories will
-          be re-seeded.
+          Permanently delete all transactions and categories. Default categories will be
+          re-seeded.
         </p>
         {!confirmClear ? (
           <button
             onClick={() => setConfirmClear(true)}
-            className="border border-rose-300 text-rose-700 text-sm rounded-md px-3 py-1.5 hover:bg-rose-50"
+            className="border border-rose-300 bg-white text-rose-700 text-sm rounded-lg px-4 py-2 hover:bg-rose-50"
           >
             Clear all data
           </button>
@@ -167,17 +178,17 @@ export default function Settings() {
             <label className="block text-sm text-slate-700">
               Type <span className="font-mono font-semibold">CLEAR</span> to confirm:
             </label>
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
               <input
                 value={clearInput}
                 onChange={(e) => setClearInput(e.target.value)}
-                className="border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+                className="border border-slate-300 rounded-lg px-3 py-2 text-sm"
                 autoFocus
               />
               <button
                 onClick={handleClearAll}
                 disabled={clearInput !== 'CLEAR'}
-                className="bg-rose-600 text-white text-sm rounded-md px-3 py-1.5 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed"
+                className="bg-rose-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 Delete everything
               </button>

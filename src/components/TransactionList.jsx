@@ -2,12 +2,7 @@ import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db.js';
 import { useDebounce } from '../lib/useDebounce.js';
-
-const fmt = (n) =>
-  new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: 'USD',
-  }).format(n);
+import { fmtCurrency } from '../lib/period.js';
 
 export default function TransactionList() {
   const [typeFilter, setTypeFilter] = useState('all');
@@ -42,15 +37,15 @@ export default function TransactionList() {
   }
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg">
-      <div className="flex flex-wrap items-center gap-2 p-3 border-b border-slate-200">
+    <div className="bg-white rounded-xl2 shadow-card overflow-hidden">
+      <div className="flex flex-wrap items-center gap-2 p-4 border-b border-slate-100">
         <select
           value={typeFilter}
           onChange={(e) => {
             setTypeFilter(e.target.value);
             setCategoryFilter('all');
           }}
-          className="border border-slate-300 rounded-md px-2 py-1 text-sm bg-white"
+          className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
         >
           <option value="all">All types</option>
           <option value="income">Income</option>
@@ -60,7 +55,7 @@ export default function TransactionList() {
         <select
           value={categoryFilter}
           onChange={(e) => setCategoryFilter(e.target.value)}
-          className="border border-slate-300 rounded-md px-2 py-1 text-sm bg-white"
+          className="border border-slate-200 rounded-lg px-2.5 py-1.5 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-200"
         >
           <option value="all">All categories</option>
           {visibleCategoryOptions.map((name) => (
@@ -76,16 +71,16 @@ export default function TransactionList() {
       </div>
 
       {filtered.length === 0 ? (
-        <p className="p-6 text-sm text-slate-500 text-center">
+        <p className="p-8 text-sm text-slate-500 text-center">
           No transactions yet. Add one to get started.
         </p>
       ) : (
         <ul className="divide-y divide-slate-100">
           {filtered.map((t) => (
-            <li key={t.id} className="flex items-center gap-3 px-3 py-2 text-sm">
-              <span className="text-slate-500 w-24 shrink-0">{t.date}</span>
+            <li key={t.id} className="flex items-center gap-3 px-4 py-2.5 text-sm">
+              <span className="text-slate-500 w-24 shrink-0 tabular-nums">{t.date}</span>
               <span
-                className={`text-[11px] uppercase tracking-wide px-1.5 py-0.5 rounded ${
+                className={`text-[10px] uppercase tracking-wider px-1.5 py-0.5 rounded font-medium ${
                   t.type === 'income'
                     ? 'bg-emerald-100 text-emerald-700'
                     : 'bg-rose-100 text-rose-700'
@@ -99,15 +94,15 @@ export default function TransactionList() {
               </span>
               <span
                 className={`tabular-nums font-medium ${
-                  t.type === 'income' ? 'text-emerald-600' : 'text-rose-600'
+                  t.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
                 }`}
               >
                 {t.type === 'income' ? '+' : '-'}
-                {fmt(t.amount)}
+                {fmtCurrency(t.amount)}
               </span>
               <button
                 onClick={() => handleDelete(t.id)}
-                className="text-slate-400 hover:text-rose-600 text-xs"
+                className="text-slate-300 hover:text-rose-600 text-xs px-1"
                 aria-label="Delete"
               >
                 ✕

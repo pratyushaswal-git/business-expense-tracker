@@ -39,7 +39,6 @@ export default function TransactionForm() {
       return setError('Amount must be greater than 0.');
     }
 
-    // Optimistic UI: clear form first, then persist.
     setAmount('');
     setNote('');
     setFlash('Saved');
@@ -55,7 +54,7 @@ export default function TransactionForm() {
         userId: LOCAL_USER_ID,
         createdAt: Date.now(),
       });
-    } catch (err) {
+    } catch {
       setError('Could not save transaction.');
       setFlash('');
     }
@@ -64,30 +63,34 @@ export default function TransactionForm() {
   return (
     <form
       onSubmit={handleSubmit}
-      className="bg-white border border-slate-200 rounded-lg p-4 space-y-3 h-fit"
+      className="bg-white rounded-xl2 shadow-card p-5 space-y-3 h-fit"
     >
-      <h2 className="font-medium">Add transaction</h2>
+      <h2 className="font-semibold">Add transaction</h2>
 
       <div>
-        <label className="block text-sm text-slate-600 mb-1">Date</label>
+        <label className="block text-xs uppercase tracking-wide text-slate-500 mb-1">
+          Date
+        </label>
         <input
           type="date"
           value={date}
           onChange={(e) => setDate(e.target.value)}
-          className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+          className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-400"
         />
       </div>
 
       <div>
-        <span className="block text-sm text-slate-600 mb-1">Type</span>
-        <div className="flex gap-2">
+        <span className="block text-xs uppercase tracking-wide text-slate-500 mb-1">
+          Type
+        </span>
+        <div className="grid grid-cols-2 gap-2">
           {['expense', 'income'].map((t) => (
             <label
               key={t}
-              className={`flex-1 text-center text-sm border rounded-md py-1.5 cursor-pointer capitalize ${
+              className={`text-center text-sm border rounded-lg py-2 cursor-pointer capitalize transition-colors ${
                 type === t
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'border-slate-300 text-slate-700'
+                  ? 'bg-brand-600 text-white border-brand-600'
+                  : 'bg-white border-slate-200 text-slate-700 hover:border-slate-300'
               }`}
             >
               <input
@@ -108,11 +111,13 @@ export default function TransactionForm() {
       </div>
 
       <div>
-        <label className="block text-sm text-slate-600 mb-1">Category</label>
+        <label className="block text-xs uppercase tracking-wide text-slate-500 mb-1">
+          Category
+        </label>
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value)}
-          className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm bg-white"
+          className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-400"
         >
           <option value="">Select…</option>
           {categoryOptions.map((name) => (
@@ -124,38 +129,45 @@ export default function TransactionForm() {
       </div>
 
       <div>
-        <label className="block text-sm text-slate-600 mb-1">Amount</label>
-        <input
-          type="number"
-          inputMode="decimal"
-          step="0.01"
-          min="0"
-          value={amount}
-          onChange={(e) => setAmount(e.target.value)}
-          className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm"
-          placeholder="0.00"
-        />
+        <label className="block text-xs uppercase tracking-wide text-slate-500 mb-1">
+          Amount
+        </label>
+        <div className="relative">
+          <span className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 text-sm">₹</span>
+          <input
+            type="number"
+            inputMode="decimal"
+            step="0.01"
+            min="0"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+            className="w-full border border-slate-200 rounded-lg pl-7 pr-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-400"
+            placeholder="0.00"
+          />
+        </div>
       </div>
 
       <div>
-        <label className="block text-sm text-slate-600 mb-1">Note (optional)</label>
+        <label className="block text-xs uppercase tracking-wide text-slate-500 mb-1">
+          Note (optional)
+        </label>
         <input
           type="text"
           value={note}
           onChange={(e) => setNote(e.target.value)}
           maxLength={200}
-          className="w-full border border-slate-300 rounded-md px-2 py-1.5 text-sm"
+          className="w-full border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-400"
         />
       </div>
 
-      {error && <p className="text-sm text-red-600">{error}</p>}
+      {error && <p className="text-sm text-rose-600">{error}</p>}
 
-      <div className="flex items-center gap-3">
+      <div className="flex items-center gap-3 pt-1">
         <button
           type="submit"
-          className="bg-slate-900 text-white text-sm rounded-md px-4 py-2 hover:bg-slate-800"
+          className="bg-brand-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-brand-700"
         >
-          Add
+          Add transaction
         </button>
         {flash && <span className="text-sm text-emerald-600">{flash}</span>}
       </div>

@@ -1,29 +1,53 @@
 import { fmtCurrency } from '../lib/period.js';
 
-export default function MetricCard({ label, value, delta, accent = 'slate' }) {
-  const accents = {
-    slate: 'text-slate-900',
-    emerald: 'text-emerald-600',
-    rose: 'text-rose-600',
-  };
+const ACCENTS = {
+  income: {
+    surface: 'bg-card-income',
+    ink: 'text-card-income-ink',
+    chip: 'bg-emerald-100 text-emerald-700',
+  },
+  expense: {
+    surface: 'bg-card-expense',
+    ink: 'text-card-expense-ink',
+    chip: 'bg-rose-100 text-rose-700',
+  },
+  net: {
+    surface: 'bg-card-net',
+    ink: 'text-card-net-ink',
+    chip: 'bg-violet-100 text-violet-700',
+  },
+  neutral: {
+    surface: 'bg-card-neutral',
+    ink: 'text-card-neutral-ink',
+    chip: 'bg-amber-100 text-amber-700',
+  },
+};
+
+export default function MetricCard({ label, value, delta, accent = 'net', icon }) {
+  const a = ACCENTS[accent] ?? ACCENTS.net;
   const deltaColor =
     delta == null
       ? ''
       : delta > 0
-      ? 'text-emerald-600'
+      ? 'text-emerald-700'
       : delta < 0
-      ? 'text-rose-600'
+      ? 'text-rose-700'
       : 'text-slate-500';
   const deltaSign = delta == null ? '' : delta > 0 ? '+' : delta < 0 ? '' : '±';
 
   return (
-    <div className="bg-white border border-slate-200 rounded-lg p-4">
-      <div className="text-xs uppercase tracking-wide text-slate-500">{label}</div>
-      <div className={`text-2xl font-semibold mt-1 tabular-nums ${accents[accent]}`}>
+    <div className={`${a.surface} rounded-xl2 shadow-card p-4 sm:p-5 flex flex-col gap-3 min-w-0`}>
+      <div className="flex items-center gap-2">
+        <span className={`w-8 h-8 rounded-lg grid place-items-center ${a.chip}`}>
+          {icon ?? <span className="font-semibold">₹</span>}
+        </span>
+        <span className="text-sm text-slate-700 font-medium truncate">{label}</span>
+      </div>
+      <div className={`text-2xl sm:text-[26px] font-semibold tabular-nums leading-tight ${a.ink}`}>
         {fmtCurrency(value)}
       </div>
       {delta != null && (
-        <div className={`text-xs mt-1 ${deltaColor}`}>
+        <div className={`text-xs ${deltaColor}`}>
           {deltaSign}
           {fmtCurrency(delta)} vs last month
         </div>

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.env
+.env.local
+.env.*.local
+.DS_Store
+*.log
+.vite/
+
+# Claude Code — never commit
+CLAUDE.md
+.claude/

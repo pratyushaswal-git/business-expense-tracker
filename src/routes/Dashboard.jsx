@@ -1,185 +1,189 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db } from '../db/db.js';
+import { useCategories } from '../hooks/useCategories.js';
 import {
-  bucketKey,
-  bucketLabel,
-  categoryBreakdown,
-  currentMonthKey,
-  fmtCurrency,
-  lastNBuckets,
-  previousMonthKey,
-  totals,
+  bucketKey, bucketLabel, lastNBuckets, totals,
+  categoryBreakdown, currentMonthKey, previousMonthKey,
 } from '../lib/period.js';
+import { fmtINR, fmtDate } from '../lib/format.js';
+import { categoryHex } from '../lib/categoryColor.js';
+import { Icon } from '../lib/icons.jsx';
 import MetricCard from '../components/MetricCard.jsx';
-import CategoryDonut from '../components/CategoryDonut.jsx';
-import MonthlyBarChart from '../components/MonthlyBarChart.jsx';
+import BarChart from '../components/charts/BarChart.jsx';
+import DonutChart from '../components/charts/DonutChart.jsx';
+import EmptyState from '../components/EmptyState.jsx';
+import { CategorySwatch } from '../components/TransactionsTable.jsx';
 
-export default function Dashboard() {
+export default function Dashboard({ search = '', onAddExpense }) {
   const transactions = useLiveQuery(
     () => db.transactions.orderBy('date').reverse().toArray(),
-    [],
-    [],
+    [], [],
   );
+  const categories = useCategories();
 
   const data = useMemo(() => {
-    const now = new Date();
-    const curKey = currentMonthKey(now);
-    const prevKey = previousMonthKey(now);
-    const inMonth = (key) => (t) => bucketKey(t.date, 'month') === key;
+    const thisMonth = currentMonthKey();
+    const prevMonth = previousMonthKey();
 
-    const current = totals(transactions, inMonth(curKey));
-    const previous = totals(transactions, inMonth(prevKey));
-    const allTime = totals(transactions);
+    const monthTotals = (key) => totals(transactions, (t) => t.date.startsWith(key));
+    const cur = monthTotals(thisMonth);
+    const prev = monthTotals(prevMonth);
 
-    const sixMonths = lastNBuckets(6, 'month', now).map((k) => {
-      const t = totals(transactions, inMonth(k));
-      return { label: bucketLabel(k, 'month'), Expense: t.expense };
-    });
+    const balance = transactions.reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
+    const prevBalance = transactions
+      .filter((t) => t.date < `${thisMonth}-01`)
+      .reduce((s, t) => s + (t.type === 'income' ? t.amount : -t.amount), 0);
 
-    const expenseDelta = current.expense - previous.expense;
+    const months = lastNBuckets(7, 'month');
+    const sumBy = (key, type) =>
+      transactions.reduce((s, t) => {
+        if (bucketKey(t.date, 'month') !== key) return s;
+        if (t.type !== type) return s;
+        return s + t.amount;
+      }, 0);
+    const expSeries = months.map((m) => sumBy(m, 'expense'));
+    const incSeries = months.map((m) => sumBy(m, 'income'));
+    const netSeries = months.map((_, i) => incSeries[i] - expSeries[i]);
+    const balSeries = months.map((m) =>
+      transactions.reduce((s, t) =>
+        bucketKey(t.date, 'month') <= m ? s + (t.type === 'income' ? t.amount : -t.amount) : s, 0));
 
-    return {
-      current,
-      previous,
-      allTime,
-      sixMonths,
-      donut: categoryBreakdown(
-        transactions,
-        (t) => t.type === 'expense' && bucketKey(t.date, 'month') === curKey,
-      ),
-      recent: transactions.slice(0, 5),
-      monthLabel: now.toLocaleString(undefined, { month: 'long', year: 'numeric' }),
-      // For the bar chart subtitle
-      monthlyDelta: expenseDelta,
-    };
+    const barData = months.map((m, i) => ({ label: bucketLabel(m, 'month').split(' ')[0], value: expSeries[i] }));
+
+    const topCats = categoryBreakdown(transactions, (t) => t.type === 'expense' && t.date.startsWith(thisMonth), 6)
+      .map((c) => ({ label: c.name, value: c.value, color: categoryHex(c.name) }));
+
+    return { cur, prev, balance, prevBalance, expSeries, incSeries, netSeries, balSeries, barData, topCats };
   }, [transactions]);
 
+  const recent = useMemo(() => {
+    let r = transactions;
+    if (search.trim()) {
+      const q = search.toLowerCase();
+      r = r.filter((t) => t.category.toLowerCase().includes(q) || (t.note || '').toLowerCase().includes(q));
+    }
+    return r.slice(0, 6);
+  }, [transactions, search]);
+
+  if (transactions.length === 0) {
+    return (
+      <div className="page">
+        <div className="card" style={{ minHeight: 480, display: 'grid', placeItems: 'center' }}>
+          <EmptyState
+            icon="wallet"
+            title="Welcome to Ledgerly"
+            sub="You haven't added any transactions yet. Add your first expense or income to see your dashboard come alive."
+            action={<button className="btn btn-primary" onClick={onAddExpense}><Icon name="plus" size={14} strokeWidth={2.4} /> Add transaction</button>}
+          />
+        </div>
+      </div>
+    );
+  }
+
+  const { cur, prev, balance, prevBalance, expSeries, incSeries, netSeries, balSeries, barData, topCats } = data;
+
   return (
-    <section className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-semibold">Dashboard</h1>
-          <p className="text-sm text-slate-500">{data.monthLabel}</p>
-        </div>
-        <Link
-          to="/transactions"
-          className="text-sm bg-brand-600 text-white px-3 py-2 rounded-lg hover:bg-brand-700"
-        >
-          + Add transaction
-        </Link>
+    <div className="page">
+      <div className="metrics-row">
+        <MetricCard kind="balance" title="Account Balance" value={balance} prevValue={prevBalance}
+          sparkData={balSeries} sparkColor="#14b87b" accent="#14b87b" badge="All accounts" />
+        <MetricCard kind="expense" title="Monthly Expenses" value={cur.expense} prevValue={prev.expense}
+          sparkData={expSeries} sparkColor="#ef4d65" accent="#ef4d65" />
+        <MetricCard kind="income" title="Monthly Income" value={cur.income} prevValue={prev.income}
+          sparkData={incSeries} sparkColor="#f59e0b" accent="#f59e0b" />
+        <MetricCard kind="net" title="Net Profit" value={cur.net} prevValue={prev.net}
+          sparkData={netSeries} sparkColor="#5b5bff" accent="#5b5bff" badge={cur.net >= 0 ? 'On track' : 'Loss'} />
       </div>
 
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4">
-        <MetricCard
-          accent="net"
-          label="Account Balance"
-          value={data.allTime.net}
-          icon={<Icon path="M3 7h18M3 12h18M3 17h18" />}
-        />
-        <MetricCard
-          accent="expense"
-          label="Monthly Expenses"
-          value={data.current.expense}
-          delta={data.current.expense - data.previous.expense}
-          icon={<Icon path="M12 19V5M5 12l7-7 7 7" />}
-        />
-        <MetricCard
-          accent="income"
-          label="Monthly Income"
-          value={data.current.income}
-          delta={data.current.income - data.previous.income}
-          icon={<Icon path="M12 5v14M5 12l7 7 7-7" />}
-        />
-        <MetricCard
-          accent={data.current.net >= 0 ? 'income' : 'expense'}
-          label="Profit / Loss"
-          value={data.current.net}
-          delta={data.current.net - data.previous.net}
-          icon={<Icon path="M3 12h4l3-8 4 16 3-8h4" />}
-        />
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2 bg-white rounded-xl2 shadow-card p-4 sm:p-5">
-          <div className="flex items-center justify-between mb-2">
-            <div>
-              <h2 className="font-semibold">Monthly Expenses</h2>
-              <p className="text-xs text-slate-500">Last 6 months</p>
+      <div className="row-2">
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                <Icon name="chartBar" size={16} />
+              </div>
+              Monthly Expenses
             </div>
-            {data.monthlyDelta !== 0 && (
-              <span
-                className={`text-xs px-2 py-1 rounded-full ${
-                  data.monthlyDelta < 0
-                    ? 'bg-emerald-100 text-emerald-700'
-                    : 'bg-rose-100 text-rose-700'
-                }`}
-              >
-                {data.monthlyDelta < 0 ? '↓' : '↑'} {fmtCurrency(Math.abs(data.monthlyDelta))} vs last month
-              </span>
-            )}
+            <span className="chip success">
+              <Icon name="trendUp" size={12} strokeWidth={2.4} />
+              {prev.expense ? Math.abs(((cur.expense - prev.expense) / prev.expense) * 100).toFixed(1) : 0}% vs last month
+            </span>
           </div>
-          <MonthlyBarChart data={data.sixMonths} dataKey="Expense" />
+          <BarChart data={barData} height={300} color="#5b5bff" softColor="rgba(91,91,255,0.18)" />
         </div>
 
-        <div className="bg-white rounded-xl2 shadow-card p-4 sm:p-5">
-          <h2 className="font-semibold mb-3">Top Category</h2>
-          <CategoryDonut data={data.donut} />
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+                <Icon name="pie" size={16} />
+              </div>
+              Top Categories
+            </div>
+          </div>
+          {topCats.length === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '24px 0' }}>No expenses this month.</div>
+          ) : (
+            <div className="donut-row">
+              <DonutChart data={topCats} size={180} thickness={26} />
+              <div className="donut-legend">
+                {topCats.map((c) => (
+                  <div className="legend-row" key={c.label}>
+                    <span className="legend-bar" style={{ background: c.color }} />
+                    <span className="legend-name">{c.label}</span>
+                    <span className="legend-value">{fmtINR(c.value)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
-      <div className="bg-white rounded-xl2 shadow-card overflow-hidden">
-        <div className="flex items-center justify-between p-4 sm:p-5 pb-3">
-          <h2 className="font-semibold">Recent Expenses</h2>
-          <Link to="/transactions" className="text-xs text-brand-700 hover:underline">
-            View all →
-          </Link>
+      <div className="card">
+        <div className="card-header">
+          <div className="card-title">
+            <div className="card-title-icon"><Icon name="list" size={16} /></div>
+            Recent Transactions
+          </div>
         </div>
-        {data.recent.length === 0 ? (
-          <p className="px-5 pb-5 text-sm text-slate-500">Nothing yet.</p>
-        ) : (
-          <table className="w-full text-sm">
-            <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500 border-y border-slate-100 bg-slate-50/60">
+        <div style={{ overflowX: 'auto' }}>
+          <table className="txn-table">
+            <thead>
               <tr>
-                <th className="px-5 py-2 font-medium w-10">S.N</th>
-                <th className="px-3 py-2 font-medium">Amount</th>
-                <th className="px-3 py-2 font-medium">Category</th>
-                <th className="px-3 py-2 font-medium">Note</th>
-                <th className="px-5 py-2 font-medium text-right">Date</th>
+                <th>S.N</th>
+                <th>Date</th>
+                <th>Category</th>
+                <th>Sub-category</th>
+                <th>Mode</th>
+                <th style={{ textAlign: 'right' }}>Amount</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100">
-              {data.recent.map((t, i) => (
+            <tbody>
+              {recent.map((t, i) => (
                 <tr key={t.id}>
-                  <td className="px-5 py-2.5 text-slate-500">{i + 1}.</td>
-                  <td
-                    className={`px-3 py-2.5 tabular-nums font-medium ${
-                      t.type === 'income' ? 'text-emerald-700' : 'text-rose-700'
-                    }`}
-                  >
-                    {t.type === 'income' ? '+' : '-'}
-                    {fmtCurrency(t.amount)}
+                  <td style={{ color: 'var(--text-muted)', fontWeight: 600 }}>{i + 1}.</td>
+                  <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{fmtDate(t.date)}</td>
+                  <td>
+                    <span className="txn-cat">
+                      <CategorySwatch category={t.category} categories={categories} />
+                      <span>{t.category}</span>
+                    </span>
                   </td>
-                  <td className="px-3 py-2.5">{t.category}</td>
-                  <td className="px-3 py-2.5 text-slate-500 truncate max-w-[200px]">
-                    {t.note || '—'}
+                  <td style={{ color: 'var(--text-secondary)' }}>{t.note || '—'}</td>
+                  <td><span className="mode-pill">{t.mode || 'Cash'}</span></td>
+                  <td style={{ textAlign: 'right' }}>
+                    <span className={t.type === 'income' ? 'amount-income' : 'amount-expense'}>
+                      {t.type === 'income' ? '+ ' : ''}{fmtINR(t.amount)}
+                    </span>
                   </td>
-                  <td className="px-5 py-2.5 text-slate-500 text-right">{t.date}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-        )}
+        </div>
       </div>
-    </section>
-  );
-}
-
-function Icon({ path }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="w-4 h-4">
-      <path d={path} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
+    </div>
   );
 }

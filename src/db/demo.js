@@ -1,4 +1,4 @@
-import { db, LOCAL_USER_ID } from './db.js';
+import { db, LOCAL_USER_ID, MODES } from './db.js';
 import { seedCategoriesIfEmpty } from './seed.js';
 
 // Deterministic PRNG so the demo dataset is the same each time.
@@ -56,6 +56,7 @@ export function generateDemoTransactions(now = new Date()) {
         category: bucket.category,
         amount: randAmount(rand, bucket.range),
         note: pick(rand, bucket.notes),
+        mode: pick(rand, MODES),
         userId: LOCAL_USER_ID,
         createdAt: Date.now() - day * 86400_000 + i,
       });

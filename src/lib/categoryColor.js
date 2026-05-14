@@ -24,6 +24,16 @@ export function categoryStyle(name) {
   return PALETTE[hash(name || '') % PALETTE.length];
 }
 
+// Ledgerly --c1..--c8 palette. Stable hex per category name for swatches/charts.
+const HEX_PALETTE = [
+  '#14b87b', '#5b5bff', '#f59e0b', '#ef4d65',
+  '#8b5cf6', '#06b6d4', '#f97316', '#64748b',
+];
+
+export function categoryHex(name) {
+  return HEX_PALETTE[hash(name || '') % HEX_PALETTE.length];
+}
+
 export function categoryInitial(name) {
   const trimmed = (name || '').trim();
   return trimmed ? trimmed[0].toUpperCase() : '?';

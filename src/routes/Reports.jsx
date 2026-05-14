@@ -1,169 +1,232 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  Legend,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts';
 import { db } from '../db/db.js';
-import {
-  bucketKey,
-  bucketLabel,
-  fmtCurrency,
-  lastNBuckets,
-  totals,
-} from '../lib/period.js';
+import { bucketKey, bucketLabel, totals } from '../lib/period.js';
+import { fmtINR } from '../lib/format.js';
+import { categoryHex } from '../lib/categoryColor.js';
+import { Icon } from '../lib/icons.jsx';
+import LineChart from '../components/charts/LineChart.jsx';
+import DonutChart from '../components/charts/DonutChart.jsx';
+import HorizontalBars from '../components/charts/HorizontalBars.jsx';
+import ExportModal from '../components/ExportModal.jsx';
 
-const GRANULARITY_OPTIONS = [
-  { key: 'month', label: 'Monthly', count: 6 },
-  { key: 'quarter', label: 'Quarterly', count: 4 },
-  { key: 'year', label: 'Yearly', count: 3 },
+const PERIODS = [
+  { key: 'monthly', gran: 'month', label: 'Monthly' },
+  { key: 'quarterly', gran: 'quarter', label: 'Quarterly' },
+  { key: 'yearly', gran: 'year', label: 'Yearly' },
 ];
 
+const MODE_PALETTE = ['#5b5bff', '#14b87b', '#f59e0b', '#ef4d65'];
+
+function topCategories(transactions, type, limit = 6) {
+  const map = new Map();
+  for (const t of transactions) {
+    if (t.type !== type) continue;
+    map.set(t.category, (map.get(t.category) || 0) + t.amount);
+  }
+  return [...map.entries()]
+    .map(([name, value]) => ({ label: name, value, color: categoryHex(name) }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, limit);
+}
+
 export default function Reports() {
-  const [granularity, setGranularity] = useState('month');
+  const [period, setPeriod] = useState('monthly');
+  const [exportOpen, setExportOpen] = useState(false);
   const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
 
-  const { rows, chartData, grandTotals } = useMemo(() => {
-    const opt = GRANULARITY_OPTIONS.find((o) => o.key === granularity);
-    const keys = lastNBuckets(opt.count, granularity);
+  const gran = PERIODS.find((p) => p.key === period).gran;
 
-    const rows = keys.map((key) => {
-      const t = totals(transactions, (tx) => bucketKey(tx.date, granularity) === key);
-      return { key, label: bucketLabel(key, granularity), ...t };
+  const buckets = useMemo(() => {
+    const map = new Map();
+    transactions.forEach((t) => {
+      const k = bucketKey(t.date, gran);
+      if (!map.has(k)) map.set(k, { key: k, income: 0, expense: 0 });
+      map.get(k)[t.type] += t.amount;
     });
+    return [...map.values()]
+      .sort((a, b) => a.key.localeCompare(b.key))
+      .map((b) => ({ ...b, label: bucketLabel(b.key, gran), net: b.income - b.expense }));
+  }, [transactions, gran]);
 
-    const grand = rows.reduce(
-      (acc, r) => ({
-        income: acc.income + r.income,
-        expense: acc.expense + r.expense,
-        net: acc.net + r.net,
-      }),
-      { income: 0, expense: 0, net: 0 },
-    );
+  const topExpense = useMemo(() => topCategories(transactions, 'expense'), [transactions]);
+  const topIncome = useMemo(() => topCategories(transactions, 'income'), [transactions]);
 
-    return {
-      rows,
-      chartData: rows.map((r) => ({
-        label: r.label,
-        Income: r.income,
-        Expense: r.expense,
-      })),
-      grandTotals: grand,
-    };
-  }, [transactions, granularity]);
+  const modeBreakdown = useMemo(() => {
+    const map = new Map();
+    transactions.forEach((t) => {
+      if (t.type !== 'expense') return;
+      const m = t.mode || 'Cash';
+      map.set(m, (map.get(m) || 0) + t.amount);
+    });
+    return [...map.entries()].map(([label, value], i) => ({ label, value, color: MODE_PALETTE[i % MODE_PALETTE.length] }));
+  }, [transactions]);
+
+  const trendSeries = [
+    { label: 'Income', color: '#14b87b', data: buckets.map((b) => ({ x: b.label, y: b.income })) },
+    { label: 'Expense', color: '#ef4d65', data: buckets.map((b) => ({ x: b.label, y: b.expense })) },
+  ];
+
+  const grand = useMemo(() => totals(transactions), [transactions]);
 
   return (
-    <section className="space-y-6">
-      <header className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="text-xl font-semibold">Reports</h1>
-        <div className="inline-flex bg-white rounded-lg shadow-card p-1">
-          {GRANULARITY_OPTIONS.map((o) => (
-            <button
-              key={o.key}
-              onClick={() => setGranularity(o.key)}
-              className={`px-3 py-1.5 text-sm rounded-md transition-colors ${
-                granularity === o.key
-                  ? 'bg-brand-600 text-white'
-                  : 'text-slate-600 hover:bg-slate-50'
-              }`}
-            >
-              {o.label}
-            </button>
-          ))}
+    <div className="page">
+      <div className="row-2">
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+                <Icon name="chart" size={16} />
+              </div>
+              Income vs Expense
+            </div>
+            <div className="card-actions">
+              <div className="type-toggle">
+                {PERIODS.map((p) => (
+                  <button key={p.key} className={period === p.key ? 'active' : ''} onClick={() => setPeriod(p.key)}>
+                    {p.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <LineChart series={trendSeries} height={300} />
         </div>
-      </header>
 
-      <div className="bg-white rounded-xl2 shadow-card p-5">
-        <h2 className="font-semibold mb-3">Income vs Expense</h2>
-        <div className="h-[300px]">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} barCategoryGap={20}>
-              <CartesianGrid strokeDasharray="3 3" stroke="#eef2ff" vertical={false} />
-              <XAxis
-                dataKey="label"
-                tick={{ fontSize: 12, fill: '#64748b' }}
-                axisLine={false}
-                tickLine={false}
-              />
-              <YAxis
-                tick={{ fontSize: 12, fill: '#94a3b8' }}
-                axisLine={false}
-                tickLine={false}
-                tickFormatter={(v) =>
-                  v >= 1000 ? `${Math.round(v / 1000)}k` : String(v)
-                }
-                width={40}
-              />
-              <Tooltip
-                cursor={{ fill: '#eef2ff' }}
-                formatter={(v) => fmtCurrency(v)}
-                contentStyle={{ fontSize: 12, borderRadius: 8, border: '1px solid #e2e8f0' }}
-              />
-              <Legend wrapperStyle={{ fontSize: 12 }} />
-              <Bar dataKey="Income" fill="#10b981" radius={[6, 6, 0, 0]} maxBarSize={28} />
-              <Bar dataKey="Expense" fill="#f43f5e" radius={[6, 6, 0, 0]} maxBarSize={28} />
-            </BarChart>
-          </ResponsiveContainer>
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>
+                <Icon name="wallet" size={16} />
+              </div>
+              Totals (all-time)
+            </div>
+          </div>
+          <div style={{ display: 'grid', gap: 14 }}>
+            <div style={{ padding: 16, borderRadius: 14, background: 'var(--grad-balance)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>Total Income</div>
+              <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{fmtINR(grand.income)}</div>
+            </div>
+            <div style={{ padding: 16, borderRadius: 14, background: 'var(--grad-expense)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>Total Expense</div>
+              <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4 }}>{fmtINR(grand.expense)}</div>
+            </div>
+            <div style={{ padding: 16, borderRadius: 14, background: 'var(--grad-net)' }}>
+              <div style={{ fontSize: 12, color: 'var(--text-secondary)', fontWeight: 600 }}>Net Profit</div>
+              <div style={{ fontSize: 22, fontWeight: 800, marginTop: 4, color: grand.net >= 0 ? 'var(--success)' : 'var(--danger)' }}>
+                {grand.net >= 0 ? '' : '-'}{fmtINR(Math.abs(grand.net))}
+              </div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div className="bg-white rounded-xl2 shadow-card overflow-hidden">
-        <h2 className="font-semibold p-5 pb-3">Totals</h2>
-        <table className="w-full text-sm">
-          <thead className="text-left text-[11px] uppercase tracking-wider text-slate-500 border-y border-slate-100 bg-slate-50/60">
-            <tr>
-              <th className="px-5 py-2 font-medium">Period</th>
-              <th className="px-3 py-2 font-medium text-right">Income</th>
-              <th className="px-3 py-2 font-medium text-right">Expense</th>
-              <th className="px-5 py-2 font-medium text-right">Net</th>
-            </tr>
-          </thead>
-          <tbody className="divide-y divide-slate-100 tabular-nums">
-            {rows.map((r) => (
-              <tr key={r.key}>
-                <td className="px-5 py-2.5">{r.label}</td>
-                <td className="px-3 py-2.5 text-right text-emerald-700">
-                  {fmtCurrency(r.income)}
-                </td>
-                <td className="px-3 py-2.5 text-right text-rose-700">
-                  {fmtCurrency(r.expense)}
-                </td>
-                <td
-                  className={`px-5 py-2.5 text-right font-medium ${
-                    r.net >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                  }`}
-                >
-                  {fmtCurrency(r.net)}
-                </td>
+      <div className="row-2">
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                <Icon name="trendDown" size={16} />
+              </div>
+              Top Expense Categories
+            </div>
+          </div>
+          <HorizontalBars data={topExpense} />
+        </div>
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+                <Icon name="trendUp" size={16} />
+              </div>
+              Top Income Sources
+            </div>
+          </div>
+          <HorizontalBars data={topIncome} />
+        </div>
+      </div>
+
+      <div className="row-2">
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
+                <Icon name="pie" size={16} />
+              </div>
+              Spend by Payment Mode
+            </div>
+          </div>
+          {modeBreakdown.length === 0 ? (
+            <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '24px 0' }}>No expense data yet.</div>
+          ) : (
+            <div className="donut-row">
+              <DonutChart data={modeBreakdown} size={180} thickness={26} />
+              <div className="donut-legend">
+                {modeBreakdown.map((c) => (
+                  <div className="legend-row" key={c.label}>
+                    <span className="legend-bar" style={{ background: c.color }} />
+                    <span className="legend-name">{c.label}</span>
+                    <span className="legend-value">{fmtINR(c.value)}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+        </div>
+
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon"><Icon name="download" size={16} /></div>
+              Export CSV
+            </div>
+          </div>
+          <div style={{ color: 'var(--text-secondary)', fontSize: 13, marginBottom: 14 }}>
+            Download a multi-sheet style CSV bundling income &amp; expense rows, broken down by your chosen period.
+          </div>
+          <button className="btn btn-primary" onClick={() => setExportOpen(true)}>
+            <Icon name="download" size={14} strokeWidth={2.4} /> Export report
+          </button>
+        </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header">
+          <div className="card-title">
+            <div className="card-title-icon"><Icon name="chartBar" size={16} /></div>
+            {PERIODS.find((p) => p.key === period).label} Totals
+          </div>
+        </div>
+        <div style={{ overflowX: 'auto' }}>
+          <table className="txn-table">
+            <thead>
+              <tr>
+                <th>{gran === 'year' ? 'Year' : gran === 'quarter' ? 'Quarter' : 'Month'}</th>
+                <th style={{ textAlign: 'right' }}>Income</th>
+                <th style={{ textAlign: 'right' }}>Expense</th>
+                <th style={{ textAlign: 'right' }}>Net</th>
               </tr>
-            ))}
-          </tbody>
-          <tfoot className="bg-slate-50 border-t border-slate-200 tabular-nums">
-            <tr>
-              <td className="px-5 py-2.5 font-medium">Total</td>
-              <td className="px-3 py-2.5 text-right text-emerald-700 font-medium">
-                {fmtCurrency(grandTotals.income)}
-              </td>
-              <td className="px-3 py-2.5 text-right text-rose-700 font-medium">
-                {fmtCurrency(grandTotals.expense)}
-              </td>
-              <td
-                className={`px-5 py-2.5 text-right font-semibold ${
-                  grandTotals.net >= 0 ? 'text-emerald-700' : 'text-rose-700'
-                }`}
-              >
-                {fmtCurrency(grandTotals.net)}
-              </td>
-            </tr>
-          </tfoot>
-        </table>
+            </thead>
+            <tbody>
+              {buckets.slice().reverse().map((b) => (
+                <tr key={b.key}>
+                  <td style={{ fontWeight: 600 }}>{b.label}</td>
+                  <td style={{ textAlign: 'right' }}><span className="amount-income">+ {fmtINR(b.income)}</span></td>
+                  <td style={{ textAlign: 'right' }}><span className="amount-expense">{fmtINR(b.expense)}</span></td>
+                  <td style={{ textAlign: 'right', fontWeight: 700, color: b.net >= 0 ? 'var(--success)' : 'var(--danger)' }}>
+                    {b.net >= 0 ? '' : '-'}{fmtINR(Math.abs(b.net))}
+                  </td>
+                </tr>
+              ))}
+              {buckets.length === 0 && (
+                <tr><td colSpan="4" style={{ color: 'var(--text-muted)' }}>No data yet.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
-    </section>
+
+      <ExportModal open={exportOpen} onClose={() => setExportOpen(false)} transactions={transactions} />
+    </div>
   );
 }

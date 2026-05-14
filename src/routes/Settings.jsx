@@ -2,21 +2,15 @@ import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import { db, LOCAL_USER_ID } from '../db/db.js';
 import { sanitizeText } from '../lib/sanitize.js';
-import { downloadCSV, toCSV } from '../lib/csv.js';
 import { seedCategoriesIfEmpty } from '../db/seed.js';
 import { loadDemoData } from '../db/demo.js';
-import { categoryInitial, categoryStyle } from '../lib/categoryColor.js';
-
-const CSV_COLUMNS = [
-  { label: 'date', get: (r) => r.date },
-  { label: 'type', get: (r) => r.type },
-  { label: 'category', get: (r) => r.category },
-  { label: 'amount', get: (r) => r.amount },
-  { label: 'note', get: (r) => r.note ?? '' },
-];
+import { categoryHex } from '../lib/categoryColor.js';
+import { Icon } from '../lib/icons.jsx';
+import { useTheme } from '../hooks/useTheme.jsx';
 
 export default function Settings() {
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
+  const { theme, setTheme } = useTheme();
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState('expense');
   const [catError, setCatError] = useState('');
@@ -24,12 +18,8 @@ export default function Settings() {
   const [clearInput, setClearInput] = useState('');
   const [demoStatus, setDemoStatus] = useState('');
 
-  const income = categories
-    .filter((c) => c.type === 'income')
-    .sort((a, b) => a.name.localeCompare(b.name));
-  const expense = categories
-    .filter((c) => c.type === 'expense')
-    .sort((a, b) => a.name.localeCompare(b.name));
+  const byType = (type) =>
+    categories.filter((c) => c.type === type).sort((a, b) => a.name.localeCompare(b.name));
 
   async function handleAddCategory(e) {
     e.preventDefault();
@@ -57,13 +47,6 @@ export default function Settings() {
     await db.categories.delete(cat.id);
   }
 
-  async function handleExport() {
-    const rows = await db.transactions.orderBy('date').toArray();
-    const csv = toCSV(rows, CSV_COLUMNS);
-    const today = new Date().toISOString().slice(0, 10);
-    downloadCSV(`expense-tracker-${today}.csv`, csv);
-  }
-
   async function handleLoadDemo() {
     const ok = window.confirm(
       'Replace your transactions with ~6 months of sample data? This will overwrite existing transactions but keep your categories.',
@@ -87,196 +70,129 @@ export default function Settings() {
   }
 
   return (
-    <section className="space-y-6 max-w-4xl">
-      <h1 className="text-xl font-semibold">Settings</h1>
-
-      <Panel
-        title="Categories"
-        subtitle="Group income and expenses for cleaner reports."
-        accent="brand"
-        icon={<Icon path="M4 6h16M4 12h10M4 18h6" />}
-      >
-        <form onSubmit={handleAddCategory} className="flex flex-wrap gap-2 mb-4">
-          <input
-            type="text"
-            value={newName}
-            onChange={(e) => setNewName(e.target.value)}
-            placeholder="New category name"
-            maxLength={40}
-            className="flex-1 min-w-[180px] border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-brand-200 focus:border-brand-400"
-          />
-          <select
-            value={newType}
-            onChange={(e) => setNewType(e.target.value)}
-            className="border border-slate-200 rounded-lg px-2.5 py-2 text-sm bg-white"
-          >
-            <option value="expense">Expense</option>
-            <option value="income">Income</option>
-          </select>
-          <button
-            type="submit"
-            className="bg-brand-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-brand-700"
-          >
-            Add
-          </button>
-        </form>
-        {catError && <p className="text-sm text-rose-600 mb-3">{catError}</p>}
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          {[
-            { title: 'Income', list: income, dot: 'bg-emerald-500' },
-            { title: 'Expense', list: expense, dot: 'bg-rose-500' },
-          ].map(({ title, list, dot }) => (
-            <div key={title}>
-              <h3 className="flex items-center gap-2 text-[11px] uppercase tracking-wider text-slate-500 mb-2">
-                <span className={`w-1.5 h-1.5 rounded-full ${dot}`} />
-                {title}
-                <span className="text-slate-400 normal-case tracking-normal">({list.length})</span>
-              </h3>
-              {list.length === 0 ? (
-                <p className="text-sm text-slate-500">None.</p>
-              ) : (
-                <ul className="flex flex-wrap gap-1.5">
-                  {list.map((c) => {
-                    const style = categoryStyle(c.name);
-                    return (
-                      <li
-                        key={c.id}
-                        className={`group inline-flex items-center gap-1.5 ${style.bg} ${style.text} rounded-full pl-1 pr-2 py-1 text-xs`}
-                      >
-                        <span className="w-5 h-5 rounded-full bg-white/70 grid place-items-center font-semibold">
-                          {categoryInitial(c.name)}
-                        </span>
-                        <span>{c.name}</span>
-                        <button
-                          onClick={() => handleDeleteCategory(c)}
-                          className="opacity-50 hover:opacity-100 ml-0.5"
-                          aria-label={`Delete ${c.name}`}
-                        >
-                          ✕
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </div>
-          ))}
-        </div>
-      </Panel>
-
-      <Panel
-        title="Demo data"
-        subtitle="Preview the dashboard with realistic sample transactions."
-        accent="violet"
-        icon={<Icon path="M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9zM12 7v5l3 2" />}
-      >
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            onClick={handleLoadDemo}
-            className="bg-brand-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-brand-700"
-          >
-            Load demo data
-          </button>
-          {demoStatus && <span className="text-sm text-emerald-700">{demoStatus}</span>}
-        </div>
-        <p className="text-xs text-slate-500 mt-3">
-          Overwrites existing transactions. Categories are preserved.
-        </p>
-      </Panel>
-
-      <Panel
-        title="Export"
-        subtitle="Download every transaction as CSV."
-        accent="emerald"
-        icon={<Icon path="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" />}
-      >
-        <button
-          onClick={handleExport}
-          className="bg-slate-900 text-white text-sm rounded-lg px-4 py-2 hover:bg-slate-800 inline-flex items-center gap-2"
-        >
-          <Icon path="M12 3v12m0 0 4-4m-4 4-4-4M5 21h14" className="w-4 h-4" />
-          Export CSV
-        </button>
-      </Panel>
-
-      <Panel
-        title="Danger zone"
-        subtitle="Permanently delete all transactions and categories."
-        accent="rose"
-        icon={<Icon path="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0zM12 9v4M12 17h.01" />}
-      >
-        {!confirmClear ? (
-          <button
-            onClick={() => setConfirmClear(true)}
-            className="border border-rose-300 bg-white text-rose-700 text-sm rounded-lg px-4 py-2 hover:bg-rose-50"
-          >
-            Clear all data
-          </button>
-        ) : (
-          <div className="space-y-2">
-            <label className="block text-sm text-slate-700">
-              Type <span className="font-mono font-semibold">CLEAR</span> to confirm:
-            </label>
-            <div className="flex flex-wrap gap-2">
-              <input
-                value={clearInput}
-                onChange={(e) => setClearInput(e.target.value)}
-                className="border border-slate-300 rounded-lg px-3 py-2 text-sm"
-                autoFocus
-              />
-              <button
-                onClick={handleClearAll}
-                disabled={clearInput !== 'CLEAR'}
-                className="bg-rose-600 text-white text-sm rounded-lg px-4 py-2 hover:bg-rose-700 disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                Delete everything
-              </button>
-              <button
-                onClick={() => {
-                  setConfirmClear(false);
-                  setClearInput('');
-                }}
-                className="text-sm text-slate-600 px-2"
-              >
-                Cancel
-              </button>
+    <div className="page">
+      <div className="row-2">
+        <div className="card">
+          <div className="card-header">
+            <div className="card-title">
+              <div className="card-title-icon"><Icon name="settings" size={16} /></div>
+              Categories
             </div>
           </div>
-        )}
-      </Panel>
-    </section>
-  );
-}
+          <form onSubmit={handleAddCategory} style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+            <select className="input" style={{ width: 130 }} value={newType} onChange={(e) => setNewType(e.target.value)}>
+              <option value="expense">Expense</option>
+              <option value="income">Income</option>
+            </select>
+            <input
+              className="input"
+              style={{ flex: '1 1 160px' }}
+              placeholder="New category…"
+              value={newName}
+              maxLength={40}
+              onChange={(e) => setNewName(e.target.value)}
+            />
+            <button className="btn btn-primary" type="submit"><Icon name="plus" size={14} strokeWidth={2.4} /> Add</button>
+          </form>
+          {catError && <div style={{ color: 'var(--danger)', fontSize: 12, fontWeight: 600, marginBottom: 12 }}>{catError}</div>}
+          <div style={{ display: 'grid', gap: 8 }}>
+            {['expense', 'income'].map((typeKey) => (
+              <div key={typeKey}>
+                <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text-muted)', margin: '12px 0 8px' }}>
+                  {typeKey}
+                </div>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                  {byType(typeKey).length === 0 && (
+                    <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>None.</span>
+                  )}
+                  {byType(typeKey).map((c) => (
+                    <span key={c.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, padding: '6px 10px', background: 'var(--hover-bg)', borderRadius: 999, fontSize: 13, fontWeight: 600 }}>
+                      <span style={{ width: 10, height: 10, borderRadius: 3, background: categoryHex(c.name) }} />
+                      {c.name}
+                      <button onClick={() => handleDeleteCategory(c)} className="dot-btn" style={{ width: 20, height: 20 }} title="Remove">
+                        <Icon name="x" size={12} />
+                      </button>
+                    </span>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
 
-const ACCENT_CHIP = {
-  brand: 'bg-brand-100 text-brand-700',
-  emerald: 'bg-emerald-100 text-emerald-700',
-  violet: 'bg-violet-100 text-violet-700',
-  rose: 'bg-rose-100 text-rose-700',
-};
+        <div style={{ display: 'grid', gap: 14 }}>
+          <div className="card">
+            <div className="card-header">
+              <div className="card-title">
+                <div className="card-title-icon"><Icon name="wallet" size={16} /></div>
+                Preferences
+              </div>
+            </div>
+            <div style={{ display: 'grid', gap: 12 }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Theme</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Switch between light and dark</div>
+                </div>
+                <div className="type-toggle">
+                  <button className={theme === 'dark' ? '' : 'active'} onClick={() => setTheme('light')}>Light</button>
+                  <button className={theme === 'dark' ? 'active' : ''} onClick={() => setTheme('dark')}>Dark</button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Currency</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Indian Rupees</div>
+                </div>
+                <span className="chip">₹ INR</span>
+              </div>
+            </div>
+          </div>
 
-function Panel({ title, subtitle, icon, accent = 'brand', children }) {
-  return (
-    <div className="bg-white rounded-xl2 shadow-card overflow-hidden">
-      <div className="flex items-start gap-3 p-5 pb-4">
-        <span className={`w-9 h-9 rounded-lg grid place-items-center shrink-0 ${ACCENT_CHIP[accent]}`}>
-          {icon}
-        </span>
-        <div className="min-w-0">
-          <h2 className="font-semibold leading-tight">{title}</h2>
-          {subtitle && <p className="text-xs text-slate-500 mt-0.5">{subtitle}</p>}
+          <div className="card">
+            <div className="card-header">
+              <div className="card-title">
+                <div className="card-title-icon" style={{ background: 'var(--danger-soft)', color: 'var(--danger)' }}>
+                  <Icon name="trash" size={16} />
+                </div>
+                Data
+              </div>
+            </div>
+            <div style={{ display: 'grid', gap: 10 }}>
+              <button className="btn btn-outline" onClick={handleLoadDemo}>
+                <Icon name="upload" size={14} strokeWidth={2.4} /> Load demo data
+              </button>
+              {demoStatus && <span style={{ fontSize: 13, color: 'var(--success)' }}>{demoStatus}</span>}
+              {!confirmClear ? (
+                <button className="btn btn-danger" onClick={() => setConfirmClear(true)}>
+                  <Icon name="trash" size={14} strokeWidth={2.4} /> Clear all data
+                </button>
+              ) : (
+                <div style={{ display: 'grid', gap: 8 }}>
+                  <label className="field-label" style={{ margin: 0 }}>
+                    Type <strong>CLEAR</strong> to confirm:
+                  </label>
+                  <input
+                    className="input"
+                    value={clearInput}
+                    onChange={(e) => setClearInput(e.target.value)}
+                    autoFocus
+                  />
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button className="btn btn-danger" onClick={handleClearAll} disabled={clearInput !== 'CLEAR'}
+                      style={clearInput !== 'CLEAR' ? { opacity: 0.4, cursor: 'not-allowed' } : undefined}>
+                      Delete everything
+                    </button>
+                    <button className="btn btn-ghost" onClick={() => { setConfirmClear(false); setClearInput(''); }}>
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              )}
+            </div>
+          </div>
         </div>
       </div>
-      <div className="px-5 pb-5">{children}</div>
     </div>
-  );
-}
-
-function Icon({ path, className = 'w-4 h-4' }) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" className={className}>
-      <path d={path} strokeLinecap="round" strokeLinejoin="round" />
-    </svg>
   );
 }

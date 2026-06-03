@@ -1,19 +1,43 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db.js';
+import { activeTransactions } from '../db/db.js';
 import { useCategories } from '../hooks/useCategories.js';
 import { Icon } from '../lib/icons.jsx';
 import TransactionsTable from '../components/TransactionsTable.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import { Skeleton, SkeletonRows } from '../components/Skeleton.jsx';
 
 export default function Transactions({ search = '', onAddExpense }) {
   const transactions = useLiveQuery(
-    () => db.transactions.orderBy('date').reverse().toArray(),
-    [], [],
+    () => activeTransactions().toArray(),
+    [],
   );
   const categories = useCategories();
   const [filters, setFilters] = useState({ type: 'all', category: 'all', month: 'all', mode: 'all' });
   const [pageSize, setPageSize] = useState(10);
+
+  if (transactions === undefined) {
+    return (
+      <div className="page">
+        <div className="card">
+          <div className="card-header">
+            <Skeleton width={180} height={16} />
+            <div className="card-actions" style={{ marginLeft: 'auto' }}>
+              <Skeleton width={80} height={28} radius={10} />
+              <Skeleton width={70} height={32} radius={10} />
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 14 }}>
+            <Skeleton width={220} height={36} radius={10} />
+            <Skeleton width={160} height={36} radius={10} />
+            <Skeleton width={160} height={36} radius={10} />
+            <Skeleton width={140} height={36} radius={10} />
+          </div>
+          <table className="txn-table"><tbody><SkeletonRows rows={pageSize} cols={7} /></tbody></table>
+        </div>
+      </div>
+    );
+  }
 
   if (transactions.length === 0) {
     return (

@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../lib/icons.jsx';
 import { fmtINR, fmtDate } from '../lib/format.js';
-import { db, MODES } from '../db/db.js';
+import { MODES, softDeleteTransaction, restoreTransaction } from '../db/db.js';
 import EmptyState from './EmptyState.jsx';
+import { useToast } from './Toast.jsx';
 
 export function CategorySwatch({ category, categories }) {
   const all = [...categories.expense, ...categories.income];
@@ -78,6 +79,21 @@ export default function TransactionsTable({
 }) {
   const [sort, setSort] = useState(defaultSort);
   const [page, setPage] = useState(1);
+  const { toast } = useToast();
+
+  async function handleDelete(t) {
+    const row = await softDeleteTransaction(t.id);
+    if (!row) return;
+    toast({
+      type: 'success',
+      title: 'Transaction moved to Trash',
+      description: `${t.category} · ₹${t.amount}`,
+      action: {
+        label: 'Undo',
+        onClick: () => restoreTransaction(t.id),
+      },
+    });
+  }
 
   const monthsAvailable = useMemo(() => {
     const set = new Set(transactions.map((t) => t.date.slice(0, 7)));
@@ -183,7 +199,7 @@ export default function TransactionsTable({
                   <button
                     className="dot-btn"
                     title="Delete transaction"
-                    onClick={() => db.transactions.delete(t.id)}
+                    onClick={() => handleDelete(t)}
                   >
                     <Icon name="trash" size={14} />
                   </button>

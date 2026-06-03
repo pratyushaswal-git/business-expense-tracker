@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db.js';
+import { activeTransactions } from '../db/db.js';
 import { useCategories } from '../hooks/useCategories.js';
 import {
   bucketKey, bucketLabel, lastNBuckets, totals,
@@ -13,16 +13,23 @@ import MetricCard from '../components/MetricCard.jsx';
 import BarChart from '../components/charts/BarChart.jsx';
 import DonutChart from '../components/charts/DonutChart.jsx';
 import EmptyState from '../components/EmptyState.jsx';
+import QuickAdd from '../components/QuickAdd.jsx';
+import AlertStrip from '../components/AlertStrip.jsx';
+import { Skeleton, SkeletonMetricCards, SkeletonChartPanel, SkeletonRows } from '../components/Skeleton.jsx';
+import { computeAlerts } from '../lib/alerts.js';
 import { CategorySwatch } from '../components/TransactionsTable.jsx';
 
-export default function Dashboard({ search = '', onAddExpense }) {
+export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
+  // Drop the default fallback so we can distinguish "loading" (undefined)
+  // from "empty" ([]) and show the right UI for each.
   const transactions = useLiveQuery(
-    () => db.transactions.orderBy('date').reverse().toArray(),
-    [], [],
+    () => activeTransactions().toArray(),
+    [],
   );
   const categories = useCategories();
 
   const data = useMemo(() => {
+    if (!transactions) return null;
     const thisMonth = currentMonthKey();
     const prevMonth = previousMonthKey();
 
@@ -58,6 +65,7 @@ export default function Dashboard({ search = '', onAddExpense }) {
   }, [transactions]);
 
   const recent = useMemo(() => {
+    if (!transactions) return [];
     let r = transactions;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -65,6 +73,27 @@ export default function Dashboard({ search = '', onAddExpense }) {
     }
     return r.slice(0, 6);
   }, [transactions, search]);
+
+  const alerts = useMemo(
+    () => (transactions ? computeAlerts(transactions) : []),
+    [transactions],
+  );
+
+  if (transactions === undefined) {
+    return (
+      <div className="page">
+        <SkeletonMetricCards />
+        <div className="row-2">
+          <SkeletonChartPanel height={280} />
+          <SkeletonChartPanel height={280} />
+        </div>
+        <div className="card">
+          <div className="card-header"><Skeleton width={180} height={16} /></div>
+          <table className="txn-table"><tbody><SkeletonRows rows={5} cols={6} /></tbody></table>
+        </div>
+      </div>
+    );
+  }
 
   if (transactions.length === 0) {
     return (
@@ -85,6 +114,8 @@ export default function Dashboard({ search = '', onAddExpense }) {
 
   return (
     <div className="page">
+      <QuickAdd onNeedsModal={onPrefillAdd} />
+      <AlertStrip alerts={alerts} />
       <div className="metrics-row">
         <MetricCard kind="balance" title="Account Balance" value={balance} prevValue={prevBalance}
           sparkData={balSeries} sparkColor="#14b87b" accent="#14b87b" badge="All accounts" />

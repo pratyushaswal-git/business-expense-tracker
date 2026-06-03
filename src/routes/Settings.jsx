@@ -1,22 +1,57 @@
 import { useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db, LOCAL_USER_ID } from '../db/db.js';
+import {
+  db, LOCAL_USER_ID,
+  deletedTransactions, restoreTransaction, permanentlyDeleteTransaction,
+  TRASH_RETENTION_DAYS,
+} from '../db/db.js';
 import { sanitizeText } from '../lib/sanitize.js';
 import { seedCategoriesIfEmpty } from '../db/seed.js';
 import { loadDemoData } from '../db/demo.js';
 import { categoryHex } from '../lib/categoryColor.js';
+import { fmtINR, fmtDate } from '../lib/format.js';
 import { Icon } from '../lib/icons.jsx';
 import { useTheme } from '../hooks/useTheme.jsx';
+import { useDensity } from '../hooks/useDensity.jsx';
+import { usePalette } from '../hooks/usePalette.jsx';
+import { useToast } from '../components/Toast.jsx';
 
 export default function Settings() {
   const categories = useLiveQuery(() => db.categories.toArray(), [], []);
+  const trash = useLiveQuery(
+    () => deletedTransactions().toArray().then((rows) =>
+      rows.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)),
+    ),
+    [], [],
+  );
   const { theme, setTheme } = useTheme();
+  const { density, setDensity } = useDensity();
+  const { palette, setPalette } = usePalette();
+  const { toast } = useToast();
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState('expense');
   const [catError, setCatError] = useState('');
   const [confirmClear, setConfirmClear] = useState(false);
   const [clearInput, setClearInput] = useState('');
   const [demoStatus, setDemoStatus] = useState('');
+
+  async function handleRestore(t) {
+    await restoreTransaction(t.id);
+    toast({ type: 'success', title: 'Transaction restored', description: `${t.category} · ${fmtINR(t.amount)}` });
+  }
+
+  async function handlePurgeOne(t) {
+    if (!window.confirm(`Permanently delete this ${t.category} transaction? This cannot be undone.`)) return;
+    await permanentlyDeleteTransaction(t.id);
+    toast({ type: 'info', title: 'Permanently deleted' });
+  }
+
+  async function handleEmptyTrash() {
+    if (trash.length === 0) return;
+    if (!window.confirm(`Permanently delete all ${trash.length} item${trash.length === 1 ? '' : 's'} in Trash? This cannot be undone.`)) return;
+    await db.transactions.bulkDelete(trash.map((t) => t.id));
+    toast({ type: 'info', title: 'Trash emptied' });
+  }
 
   const byType = (type) =>
     categories.filter((c) => c.type === type).sort((a, b) => a.name.localeCompare(b.name));
@@ -141,6 +176,26 @@ export default function Settings() {
               </div>
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
                 <div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Density</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Tighter rows & padding for power users</div>
+                </div>
+                <div className="type-toggle">
+                  <button className={density === 'compact' ? '' : 'active'} onClick={() => setDensity('comfortable')}>Comfortable</button>
+                  <button className={density === 'compact' ? 'active' : ''} onClick={() => setDensity('compact')}>Compact</button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div>
+                  <div style={{ fontWeight: 600, fontSize: 13 }}>Color palette</div>
+                  <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Switch to an Okabe-Ito color-blind safe palette</div>
+                </div>
+                <div className="type-toggle">
+                  <button className={palette === 'cb' ? '' : 'active'} onClick={() => setPalette('default')}>Default</button>
+                  <button className={palette === 'cb' ? 'active' : ''} onClick={() => setPalette('cb')}>Color-blind</button>
+                </div>
+              </div>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12 }}>
+                <div>
                   <div style={{ fontWeight: 600, fontSize: 13 }}>Currency</div>
                   <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>Indian Rupees</div>
                 </div>
@@ -192,6 +247,86 @@ export default function Settings() {
             </div>
           </div>
         </div>
+      </div>
+
+      <div className="card">
+        <div className="card-header">
+          <div className="card-title">
+            <div className="card-title-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
+              <Icon name="trash" size={16} />
+            </div>
+            Trash
+          </div>
+          <div className="card-actions">
+            <span style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+              Items auto-purge after {TRASH_RETENTION_DAYS} days
+            </span>
+            {trash.length > 0 && (
+              <button className="btn btn-ghost" onClick={handleEmptyTrash}>
+                <Icon name="trash" size={14} strokeWidth={2.4} /> Empty trash
+              </button>
+            )}
+          </div>
+        </div>
+        {trash.length === 0 ? (
+          <div style={{ color: 'var(--text-muted)', fontSize: 13, padding: '8px 0' }}>
+            Nothing in trash. Deleted transactions appear here for {TRASH_RETENTION_DAYS} days before they're permanently removed.
+          </div>
+        ) : (
+          <div style={{ overflowX: 'auto' }}>
+            <table className="txn-table">
+              <thead>
+                <tr>
+                  <th>Deleted</th>
+                  <th>Date</th>
+                  <th>Category</th>
+                  <th>Note</th>
+                  <th style={{ textAlign: 'right' }}>Amount</th>
+                  <th aria-label="Actions" />
+                </tr>
+              </thead>
+              <tbody>
+                {trash.map((t) => {
+                  const daysAgo = Math.floor((Date.now() - (t.deletedAt || 0)) / 86_400_000);
+                  const daysLeft = Math.max(0, TRASH_RETENTION_DAYS - daysAgo);
+                  return (
+                    <tr key={t.id}>
+                      <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                        {daysAgo === 0 ? 'Today' : `${daysAgo}d ago`}
+                        <span style={{ display: 'block', fontSize: 11, color: 'var(--text-muted)' }}>
+                          {daysLeft}d left
+                        </span>
+                      </td>
+                      <td style={{ color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>{fmtDate(t.date)}</td>
+                      <td>
+                        <span className="txn-cat">
+                          <span className="swatch" style={{ background: categoryHex(t.category) }}>
+                            {(t.category || '?')[0].toUpperCase()}
+                          </span>
+                          <span>{t.category}</span>
+                        </span>
+                      </td>
+                      <td style={{ color: 'var(--text-secondary)' }}>{t.note || '—'}</td>
+                      <td style={{ textAlign: 'right' }}>
+                        <span className={t.type === 'income' ? 'amount-income' : 'amount-expense'}>
+                          {t.type === 'income' ? '+ ' : ''}{fmtINR(t.amount)}
+                        </span>
+                      </td>
+                      <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                        <button className="dot-btn" title="Restore" onClick={() => handleRestore(t)}>
+                          <Icon name="undo" size={14} />
+                        </button>
+                        <button className="dot-btn" title="Delete permanently" onClick={() => handlePurgeOne(t)}>
+                          <Icon name="x" size={14} />
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

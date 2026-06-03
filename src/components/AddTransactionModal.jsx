@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Modal from './Modal.jsx';
 import { Icon } from '../lib/icons.jsx';
 import { db, LOCAL_USER_ID, MODES } from '../db/db.js';
@@ -11,24 +11,49 @@ function emptyForm(category) {
   return { amount: '', category: category || '', subCategory: '', date: today(), mode: 'UPI' };
 }
 
-export default function AddTransactionModal({ open, onClose }) {
+/**
+ * `initial` optionally pre-fills fields (from QuickAdd parser):
+ *   { amount, type, category, mode, note }
+ */
+export default function AddTransactionModal({ open, onClose, initial }) {
   const categories = useCategories();
   const [type, setType] = useState('expense');
   const [form, setForm] = useState(emptyForm(''));
   const [error, setError] = useState('');
+  const skipTypeResetRef = useRef(false);
 
   const cats = categories[type] || [];
 
   useEffect(() => {
     if (open) {
-      setType('expense');
       setError('');
-      setForm(emptyForm(categories.expense[0]?.name || ''));
+      if (initial) {
+        const nextType = initial.type === 'income' ? 'income' : 'expense';
+        skipTypeResetRef.current = true;
+        setType(nextType);
+        const fallbackCat = (categories[nextType] || [])[0]?.name || '';
+        setForm({
+          amount: initial.amount ?? '',
+          category: initial.category || fallbackCat,
+          subCategory: initial.note || '',
+          date: today(),
+          mode: initial.mode || 'UPI',
+        });
+      } else {
+        setType('expense');
+        setForm(emptyForm(categories.expense[0]?.name || ''));
+      }
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open]);
 
   useEffect(() => {
+    // When the user changes type *after* the modal opens, default to first
+    // category of that type. Skip once if we were pre-filled with a specific type.
+    if (skipTypeResetRef.current) {
+      skipTypeResetRef.current = false;
+      return;
+    }
     setForm((f) => ({ ...f, category: (categories[type] || [])[0]?.name || '' }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [type]);

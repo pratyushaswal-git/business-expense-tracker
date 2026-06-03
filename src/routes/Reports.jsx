@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
-import { db } from '../db/db.js';
+import { activeTransactions } from '../db/db.js';
 import { bucketKey, bucketLabel, totals } from '../lib/period.js';
 import { fmtINR } from '../lib/format.js';
 import { categoryHex } from '../lib/categoryColor.js';
@@ -33,7 +33,7 @@ function topCategories(transactions, type, limit = 6) {
 export default function Reports() {
   const [period, setPeriod] = useState('monthly');
   const [exportOpen, setExportOpen] = useState(false);
-  const transactions = useLiveQuery(() => db.transactions.toArray(), [], []);
+  const transactions = useLiveQuery(() => activeTransactions().toArray(), [], []);
 
   const gran = PERIODS.find((p) => p.key === period).gran;
 

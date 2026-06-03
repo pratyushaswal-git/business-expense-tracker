@@ -20,7 +20,7 @@ function useClock() {
   return now;
 }
 
-export default function Topbar({ onMenu, onAddExpense, search, setSearch }) {
+export default function Topbar({ onMenu, onAddExpense, onOpenPalette, search, setSearch }) {
   const now = useClock();
   const { pathname } = useLocation();
   const title = TITLES[pathname] || { h: 'Ledgerly', sub: '' };
@@ -41,12 +41,19 @@ export default function Topbar({ onMenu, onAddExpense, search, setSearch }) {
         <div className="search">
           <Icon name="search" size={14} stroke="var(--text-muted)" />
           <input
+            id="topbar-search"
             placeholder="Search transactions, categories…"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
           />
+          <kbd className="kbd" title="Press / to focus">/</kbd>
         </div>
-        <button className="btn btn-primary" onClick={onAddExpense}>
+        {onOpenPalette && (
+          <button className="icon-btn" onClick={onOpenPalette} title="Command palette (Ctrl/⌘K)" aria-label="Open command palette">
+            <Icon name="search" size={16} />
+          </button>
+        )}
+        <button className="btn btn-primary" onClick={onAddExpense} title="Add (N)">
           <Icon name="plus" size={14} strokeWidth={2.4} /> Add
         </button>
       </div>

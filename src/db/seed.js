@@ -1,4 +1,5 @@
 import { db, LOCAL_USER_ID } from './db.js';
+import { personaCategories } from '../lib/personas.js';
 
 const DEFAULTS = [
   { name: 'Sales', type: 'income' },
@@ -14,6 +15,7 @@ const DEFAULTS = [
 
 const keyOf = (c) => `${c.type}::${c.name}::${c.userId ?? LOCAL_USER_ID}`;
 
+/** Idempotently insert generic defaults — used as a safety net & by Clear All. */
 export async function seedCategoriesIfEmpty() {
   await db.transaction('rw', db.categories, async () => {
     const existing = await db.categories.toArray();
@@ -38,5 +40,27 @@ export async function seedCategoriesIfEmpty() {
       .filter((d) => !seen.has(keyOf({ ...d, userId: LOCAL_USER_ID })))
       .map((d) => ({ ...d, userId: LOCAL_USER_ID }));
     if (toAdd.length) await db.categories.bulkAdd(toAdd);
+  });
+}
+
+/**
+ * Seed the starter categories for a given persona.
+ * Idempotent — won't insert duplicates.
+ */
+export async function seedPersonaCategories(personaKey) {
+  const tpl = personaCategories(personaKey);
+  await db.transaction('rw', db.categories, async () => {
+    const existing = await db.categories.toArray();
+    const seen = new Set(existing.map(keyOf));
+    const rows = [];
+    for (const name of tpl.income) {
+      const row = { name, type: 'income', userId: LOCAL_USER_ID };
+      if (!seen.has(keyOf(row))) rows.push(row);
+    }
+    for (const name of tpl.expense) {
+      const row = { name, type: 'expense', userId: LOCAL_USER_ID };
+      if (!seen.has(keyOf(row))) rows.push(row);
+    }
+    if (rows.length) await db.categories.bulkAdd(rows);
   });
 }

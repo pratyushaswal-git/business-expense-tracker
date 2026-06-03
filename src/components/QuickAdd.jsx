@@ -4,6 +4,8 @@ import { parseQuickAdd } from '../lib/quickAdd.js';
 import { db, LOCAL_USER_ID } from '../db/db.js';
 import { sanitizeText } from '../lib/sanitize.js';
 import { useCategories } from '../hooks/useCategories.js';
+import { useBusiness } from '../hooks/useBusiness.js';
+import { getDefaultAccountId } from '../hooks/useAccounts.js';
 import { fmtINR } from '../lib/format.js';
 import { useToast } from './Toast.jsx';
 
@@ -22,6 +24,7 @@ const today = () => new Date().toISOString().slice(0, 10);
  */
 export default function QuickAdd({ onNeedsModal }) {
   const categories = useCategories();
+  const business = useBusiness();
   const { toast } = useToast();
   const [value, setValue] = useState('');
   const [preview, setPreview] = useState(null);
@@ -48,6 +51,7 @@ export default function QuickAdd({ onNeedsModal }) {
       setPreview(null);
       return;
     }
+    const accountId = business ? await getDefaultAccountId(business.id) : null;
     await db.transactions.add({
       date: today(),
       type: parsed.type,
@@ -55,6 +59,7 @@ export default function QuickAdd({ onNeedsModal }) {
       amount: parsed.amount,
       note: sanitizeText(parsed.note),
       mode: parsed.mode,
+      accountId,
       userId: LOCAL_USER_ID,
       createdAt: Date.now(),
     });

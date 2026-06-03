@@ -4,12 +4,13 @@ import Sidebar from './components/Sidebar.jsx';
 import Topbar from './components/Topbar.jsx';
 import AddTransactionModal from './components/AddTransactionModal.jsx';
 import CommandPalette from './components/CommandPalette.jsx';
+import OnboardingWizard from './components/OnboardingWizard.jsx';
 import Dashboard from './routes/Dashboard.jsx';
 import Transactions from './routes/Transactions.jsx';
 import Settings from './routes/Settings.jsx';
-import { seedCategoriesIfEmpty } from './db/seed.js';
 import { purgeOldTrash } from './db/db.js';
 import { useHotkeys } from './hooks/useHotkeys.js';
+import { useBusiness } from './hooks/useBusiness.js';
 
 const Reports = lazy(() => import('./routes/Reports.jsx'));
 
@@ -19,10 +20,11 @@ export default function App() {
   const [modalInitial, setModalInitial] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [search, setSearch] = useState('');
+  const business = useBusiness();
 
   useEffect(() => {
-    seedCategoriesIfEmpty();
     // Purge trash entries older than 30 days. Fire-and-forget.
+    // Category seeding now happens during onboarding (per-persona) — see OnboardingWizard.
     purgeOldTrash().catch(() => { /* non-fatal */ });
   }, []);
 
@@ -73,6 +75,7 @@ export default function App() {
         onClose={() => setPaletteOpen(false)}
         onAddExpense={() => openModal()}
       />
+      {business === null && <OnboardingWizard onDone={() => { /* useBusiness re-resolves automatically */ }} />}
     </div>
   );
 }

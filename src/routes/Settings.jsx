@@ -14,6 +14,15 @@ import { Icon } from '../lib/icons.jsx';
 import { useTheme } from '../hooks/useTheme.jsx';
 import { useDensity } from '../hooks/useDensity.jsx';
 import { usePalette } from '../hooks/usePalette.jsx';
+import { useBusiness, updateBusiness } from '../hooks/useBusiness.js';
+import { useAllAccounts, useAccounts, createAccount, updateAccount, archiveAccount, restoreAccount } from '../hooks/useAccounts.js';
+import { useAllParties, createParty, updateParty, archiveParty, restoreParty } from '../hooks/useParties.js';
+import { ACCOUNT_KINDS } from '../db/db.js';
+import { activeTransactions as activeTxns } from '../db/db.js';
+import { accountBalance } from '../hooks/useAccounts.js';
+import { isLikelyGstin } from '../lib/gst.js';
+import { PERSONAS, personaLabel } from '../lib/personas.js';
+import { INDIAN_STATES, stateByCode } from '../lib/states.js';
 import { useToast } from '../components/Toast.jsx';
 
 export default function Settings() {
@@ -27,6 +36,7 @@ export default function Settings() {
   const { theme, setTheme } = useTheme();
   const { density, setDensity } = useDensity();
   const { palette, setPalette } = usePalette();
+  const business = useBusiness();
   const { toast } = useToast();
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState('expense');
@@ -106,6 +116,9 @@ export default function Settings() {
 
   return (
     <div className="page">
+      {business && <BusinessCard business={business} toast={toast} />}
+      {business?.multiAccountEnabled && <AccountsCard businessId={business.id} toast={toast} />}
+      {business && <PartiesCard businessId={business.id} toast={toast} />}
       <div className="row-2">
         <div className="card">
           <div className="card-header">
@@ -330,4 +343,502 @@ export default function Settings() {
       </div>
     </div>
   );
+}
+
+function BusinessCard({ business, toast }) {
+  const [edit, setEdit] = useState(false);
+  const [form, setForm] = useState(() => formFromBusiness(business));
+
+  function reset() {
+    setForm(formFromBusiness(business));
+    setEdit(false);
+  }
+
+  async function save() {
+    const clean = sanitizeText(form.name) || 'My Business';
+    const gstEnabled = !!form.gstEnabled;
+    const patch = {
+      name: clean,
+      persona: form.persona,
+      stateCode: form.stateCode,
+      gstEnabled,
+      gstin: gstEnabled ? form.gstin.trim().toUpperCase() : null,
+      multiAccountEnabled: !!form.multiAccountEnabled,
+    };
+    if (gstEnabled && patch.gstin && patch.gstin.length !== 15) {
+      toast({ type: 'error', title: 'GSTIN must be 15 characters' });
+      return;
+    }
+    await updateBusiness(patch);
+    toast({ type: 'success', title: 'Business updated' });
+    setEdit(false);
+  }
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div className="card-title">
+          <div className="card-title-icon" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>
+            <Icon name="wallet" size={16} />
+          </div>
+          Business
+        </div>
+        <div className="card-actions">
+          {!edit && (
+            <button className="btn btn-ghost" onClick={() => setEdit(true)}>
+              <Icon name="edit" size={14} strokeWidth={2.4} /> Edit
+            </button>
+          )}
+        </div>
+      </div>
+
+      {!edit ? (
+        <div className="biz-grid">
+          <BizField label="Name" value={business.name || '—'} />
+          <BizField label="Type" value={personaLabel(business.persona)} />
+          <BizField label="State" value={stateByCode(business.stateCode)?.name || '—'} />
+          <BizField
+            label="GST"
+            value={business.gstEnabled
+              ? <span><span className="chip success">Enabled</span> <span style={{ marginLeft: 6, fontFamily: 'ui-monospace, Menlo, monospace' }}>{business.gstin || '—'}</span></span>
+              : <span className="chip">Disabled</span>}
+          />
+          <BizField
+            label="Multi-account"
+            value={business.multiAccountEnabled
+              ? <span className="chip brand">Enabled</span>
+              : <span className="chip">Single account</span>}
+          />
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 12 }}>
+          <div className="modal-grid-2">
+            <div>
+              <label className="field-label">Business name</label>
+              <input className="input" value={form.name} maxLength={60}
+                onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </div>
+            <div>
+              <label className="field-label">Type</label>
+              <select className="input" value={form.persona} onChange={(e) => setForm({ ...form, persona: e.target.value })}>
+                {PERSONAS.map((p) => <option key={p.key} value={p.key}>{p.label}</option>)}
+              </select>
+            </div>
+          </div>
+          <div className="modal-grid-2">
+            <div>
+              <label className="field-label">State</label>
+              <select className="input" value={form.stateCode} onChange={(e) => setForm({ ...form, stateCode: e.target.value })}>
+                <option value="">—</option>
+                {INDIAN_STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="field-label">GST</label>
+              <div className="type-toggle">
+                <button type="button" className={!form.gstEnabled ? 'active' : ''} onClick={() => setForm({ ...form, gstEnabled: false })}>Disabled</button>
+                <button type="button" className={form.gstEnabled ? 'active' : ''} onClick={() => setForm({ ...form, gstEnabled: true })}>Enabled</button>
+              </div>
+            </div>
+          </div>
+          {form.gstEnabled && (
+            <div>
+              <label className="field-label">GSTIN</label>
+              <input
+                className="input"
+                placeholder="15-character identifier"
+                value={form.gstin}
+                maxLength={15}
+                style={{ letterSpacing: '0.04em', textTransform: 'uppercase' }}
+                onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
+              />
+            </div>
+          )}
+          <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '6px 0' }}>
+            <div>
+              <div style={{ fontWeight: 600, fontSize: 13 }}>Multi-account ledger</div>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)' }}>
+                Track multiple bank / cash accounts separately. Leave off if you only use one account.
+              </div>
+            </div>
+            <div className="type-toggle">
+              <button type="button" className={!form.multiAccountEnabled ? 'active' : ''} onClick={() => setForm({ ...form, multiAccountEnabled: false })}>Off</button>
+              <button type="button" className={form.multiAccountEnabled ? 'active' : ''} onClick={() => setForm({ ...form, multiAccountEnabled: true })}>On</button>
+            </div>
+          </div>
+          <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+            <button className="btn btn-ghost" onClick={reset}>Cancel</button>
+            <button className="btn btn-primary" onClick={save}>Save</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function BizField({ label, value }) {
+  return (
+    <div>
+      <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text-muted)', fontWeight: 600 }}>
+        {label}
+      </div>
+      <div style={{ marginTop: 4, fontSize: 14, fontWeight: 600, color: 'var(--text-primary)' }}>
+        {value}
+      </div>
+    </div>
+  );
+}
+
+function formFromBusiness(b) {
+  return {
+    name: b.name || '',
+    persona: b.persona || 'custom',
+    stateCode: b.stateCode || '',
+    gstEnabled: !!b.gstEnabled,
+    gstin: b.gstin || '',
+    multiAccountEnabled: !!b.multiAccountEnabled,
+  };
+}
+
+function AccountsCard({ businessId, toast }) {
+  const accounts = useAllAccounts(businessId) || [];
+  const transactions = useLiveQuery(() => activeTxns().toArray(), [], []);
+  const [newName, setNewName] = useState('');
+  const [newKind, setNewKind] = useState('bank');
+  const [newOpening, setNewOpening] = useState('');
+  const [editingId, setEditingId] = useState(null);
+  const [editForm, setEditForm] = useState({ name: '', kind: 'bank', openingBalance: 0 });
+
+  async function add(e) {
+    e.preventDefault();
+    const name = sanitizeText(newName);
+    if (!name) return;
+    if (accounts.some((a) => !a.archived && a.name.toLowerCase() === name.toLowerCase())) {
+      toast({ type: 'error', title: 'An account with that name already exists.' });
+      return;
+    }
+    await createAccount(businessId, { name, kind: newKind, openingBalance: parseFloat(newOpening) || 0 });
+    setNewName(''); setNewKind('bank'); setNewOpening('');
+    toast({ type: 'success', title: `Added ${name}` });
+  }
+
+  function startEdit(a) {
+    setEditingId(a.id);
+    setEditForm({ name: a.name, kind: a.kind, openingBalance: a.openingBalance });
+  }
+
+  async function saveEdit(id) {
+    const name = sanitizeText(editForm.name);
+    if (!name) return;
+    await updateAccount(id, {
+      name,
+      kind: editForm.kind,
+      openingBalance: parseFloat(editForm.openingBalance) || 0,
+    });
+    setEditingId(null);
+    toast({ type: 'success', title: 'Account updated' });
+  }
+
+  async function handleArchive(a) {
+    const live = accounts.filter((x) => !x.archived);
+    if (live.length <= 1) {
+      toast({ type: 'error', title: 'You need at least one active account.' });
+      return;
+    }
+    if (!window.confirm(`Archive "${a.name}"? Existing transactions keep their reference; you can restore it later.`)) return;
+    await archiveAccount(a.id);
+    toast({ type: 'info', title: 'Account archived' });
+  }
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div className="card-title">
+          <div className="card-title-icon" style={{ background: 'var(--success-soft)', color: 'var(--success)' }}>
+            <Icon name="wallet" size={16} />
+          </div>
+          Accounts
+        </div>
+      </div>
+      <form onSubmit={add} style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 16 }}>
+        <input
+          className="input"
+          style={{ flex: '1 1 180px' }}
+          placeholder="Account name (e.g. HDFC Savings)"
+          value={newName}
+          maxLength={40}
+          onChange={(e) => setNewName(e.target.value)}
+        />
+        <select className="input" style={{ width: 150 }} value={newKind} onChange={(e) => setNewKind(e.target.value)}>
+          {ACCOUNT_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+        </select>
+        <input
+          className="input"
+          style={{ width: 140 }}
+          type="number"
+          step="0.01"
+          placeholder="Opening ₹"
+          value={newOpening}
+          onChange={(e) => setNewOpening(e.target.value)}
+        />
+        <button className="btn btn-primary" type="submit"><Icon name="plus" size={14} strokeWidth={2.4} /> Add</button>
+      </form>
+      <div style={{ display: 'grid', gap: 8 }}>
+        {accounts.length === 0 && (
+          <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No accounts yet — add one above.</div>
+        )}
+        {accounts.map((a) => {
+          const balance = accountBalance(a, transactions);
+          if (editingId === a.id) {
+            return (
+              <div key={a.id} className="account-row" style={{ flexWrap: 'wrap' }}>
+                <input className="input" style={{ flex: '1 1 180px' }} value={editForm.name}
+                  onChange={(e) => setEditForm({ ...editForm, name: e.target.value })} />
+                <select className="input" style={{ width: 140 }} value={editForm.kind}
+                  onChange={(e) => setEditForm({ ...editForm, kind: e.target.value })}>
+                  {ACCOUNT_KINDS.map((k) => <option key={k.key} value={k.key}>{k.label}</option>)}
+                </select>
+                <input className="input" type="number" step="0.01" style={{ width: 130 }} value={editForm.openingBalance}
+                  onChange={(e) => setEditForm({ ...editForm, openingBalance: e.target.value })} />
+                <button className="btn btn-primary" onClick={() => saveEdit(a.id)}>Save</button>
+                <button className="btn btn-ghost" onClick={() => setEditingId(null)}>Cancel</button>
+              </div>
+            );
+          }
+          return (
+            <div key={a.id} className={`account-row${a.archived ? ' archived' : ''}`}>
+              <div className="account-meta">
+                <div className="account-name">
+                  {a.name}
+                  {a.archived && <span className="chip" style={{ marginLeft: 8 }}>Archived</span>}
+                </div>
+                <div className="account-sub">
+                  {ACCOUNT_KINDS.find((k) => k.key === a.kind)?.label || a.kind}
+                  {' · Opening '}{fmtINR(a.openingBalance || 0)}
+                </div>
+              </div>
+              <div className="account-balance">
+                <div className="account-balance-label">Current</div>
+                <div className={balance >= 0 ? 'amount-income' : 'amount-expense'} style={{ fontSize: 15 }}>
+                  {balance >= 0 ? '' : '-'}{fmtINR(Math.abs(balance))}
+                </div>
+              </div>
+              <div className="card-actions">
+                {!a.archived && (
+                  <button className="dot-btn" title="Edit" onClick={() => startEdit(a)}>
+                    <Icon name="edit" size={14} />
+                  </button>
+                )}
+                {a.archived ? (
+                  <button className="dot-btn" title="Restore" onClick={() => restoreAccount(a.id)}>
+                    <Icon name="undo" size={14} />
+                  </button>
+                ) : (
+                  <button className="dot-btn" title="Archive" onClick={() => handleArchive(a)}>
+                    <Icon name="trash" size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function PartiesCard({ businessId, toast }) {
+  const parties = useAllParties(businessId) || [];
+  const [showArchived, setShowArchived] = useState(false);
+  const [editingId, setEditingId] = useState('new');
+  const [form, setForm] = useState(emptyPartyForm());
+
+  function startNew() {
+    setForm(emptyPartyForm());
+    setEditingId('new');
+  }
+  function startEdit(p) {
+    setForm({
+      kind: p.kind,
+      name: p.name,
+      gstin: p.gstin || '',
+      stateCode: p.stateCode || '',
+      email: p.email || '',
+      phone: p.phone || '',
+    });
+    setEditingId(p.id);
+  }
+
+  async function save(e) {
+    e?.preventDefault();
+    const name = sanitizeText(form.name);
+    if (!name) { toast({ type: 'error', title: 'Name is required' }); return; }
+    const gstin = form.gstin.trim().toUpperCase();
+    if (gstin && !isLikelyGstin(gstin)) {
+      toast({ type: 'error', title: 'GSTIN must be 15 alphanumeric characters' });
+      return;
+    }
+    const patch = {
+      kind: form.kind,
+      name,
+      gstin: gstin || null,
+      stateCode: form.stateCode || null,
+      email: sanitizeText(form.email) || null,
+      phone: sanitizeText(form.phone) || null,
+    };
+    if (editingId === 'new') {
+      await createParty(businessId, patch);
+      toast({ type: 'success', title: `Added ${name}` });
+    } else {
+      await updateParty(editingId, patch);
+      toast({ type: 'success', title: `Updated ${name}` });
+    }
+    startNew();
+  }
+
+  async function handleArchive(p) {
+    if (!window.confirm(`Archive "${p.name}"? Existing transactions keep their reference; restore anytime.`)) return;
+    await archiveParty(p.id);
+    toast({ type: 'info', title: 'Archived' });
+  }
+
+  const visible = showArchived ? parties : parties.filter((p) => !p.archived);
+  const clients = visible.filter((p) => p.kind === 'client');
+  const vendors = visible.filter((p) => p.kind === 'vendor');
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div className="card-title">
+          <div className="card-title-icon" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>
+            <Icon name="list" size={16} />
+          </div>
+          Clients & Vendors
+        </div>
+        <div className="card-actions">
+          <label style={{ fontSize: 12, color: 'var(--text-muted)', display: 'flex', gap: 6, alignItems: 'center' }}>
+            <input type="checkbox" checked={showArchived} onChange={(e) => setShowArchived(e.target.checked)} />
+            Show archived
+          </label>
+        </div>
+      </div>
+
+      <form onSubmit={save} style={{ display: 'grid', gap: 10, marginBottom: 16, padding: 14, borderRadius: 12, background: 'var(--hover-bg)' }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>
+          {editingId === 'new' ? 'Add new' : 'Edit'}
+        </div>
+        <div className="modal-grid-2">
+          <div>
+            <label className="field-label">Kind</label>
+            <div className="type-toggle">
+              <button type="button" className={form.kind === 'client' ? 'active' : ''} onClick={() => setForm({ ...form, kind: 'client' })}>Client</button>
+              <button type="button" className={form.kind === 'vendor' ? 'active' : ''} onClick={() => setForm({ ...form, kind: 'vendor' })}>Vendor</button>
+            </div>
+          </div>
+          <div>
+            <label className="field-label">Name</label>
+            <input className="input" value={form.name} maxLength={80}
+              onChange={(e) => setForm({ ...form, name: e.target.value })} />
+          </div>
+        </div>
+        <div className="modal-grid-2">
+          <div>
+            <label className="field-label">GSTIN <span style={{ color: 'var(--text-muted)', fontWeight: 500 }}>(optional)</span></label>
+            <input
+              className="input"
+              value={form.gstin}
+              maxLength={15}
+              style={{ letterSpacing: '0.04em', textTransform: 'uppercase' }}
+              onChange={(e) => setForm({ ...form, gstin: e.target.value.toUpperCase() })}
+              placeholder="15-character identifier"
+            />
+          </div>
+          <div>
+            <label className="field-label">State</label>
+            <select className="input" value={form.stateCode} onChange={(e) => setForm({ ...form, stateCode: e.target.value })}>
+              <option value="">—</option>
+              {INDIAN_STATES.map((s) => <option key={s.code} value={s.code}>{s.name}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="modal-grid-2">
+          <div>
+            <label className="field-label">Email</label>
+            <input className="input" type="email" value={form.email} maxLength={120}
+              onChange={(e) => setForm({ ...form, email: e.target.value })} />
+          </div>
+          <div>
+            <label className="field-label">Phone</label>
+            <input className="input" value={form.phone} maxLength={20}
+              onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+          </div>
+        </div>
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          {editingId !== 'new' && (
+            <button type="button" className="btn btn-ghost" onClick={startNew}>Cancel</button>
+          )}
+          <button type="submit" className="btn btn-primary">
+            <Icon name={editingId === 'new' ? 'plus' : 'check'} size={14} strokeWidth={2.4} />
+            {editingId === 'new' ? 'Add' : 'Save'}
+          </button>
+        </div>
+      </form>
+
+      <div className="row-2" style={{ gap: 14 }}>
+        <PartyList title="Clients" rows={clients} onEdit={startEdit} onArchive={handleArchive} onRestore={restoreParty} />
+        <PartyList title="Vendors" rows={vendors} onEdit={startEdit} onArchive={handleArchive} onRestore={restoreParty} />
+      </div>
+    </div>
+  );
+}
+
+function PartyList({ title, rows, onEdit, onArchive, onRestore }) {
+  return (
+    <div>
+      <div style={{ fontSize: 11, textTransform: 'uppercase', letterSpacing: '.08em', color: 'var(--text-muted)', fontWeight: 600, margin: '0 0 8px' }}>
+        {title} · {rows.length}
+      </div>
+      {rows.length === 0 ? (
+        <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>None yet.</div>
+      ) : (
+        <div style={{ display: 'grid', gap: 6 }}>
+          {rows.map((p) => (
+            <div key={p.id} className={`party-row${p.archived ? ' archived' : ''}`}>
+              <div className="party-meta">
+                <div className="party-name">{p.name}</div>
+                <div className="party-sub">
+                  {p.gstin || 'No GSTIN'}
+                  {p.stateCode && (() => {
+                    const st = INDIAN_STATES.find((s) => s.code === p.stateCode);
+                    return st ? ` · ${st.short}` : '';
+                  })()}
+                  {p.archived && ' · Archived'}
+                </div>
+              </div>
+              <div className="card-actions" style={{ marginLeft: 'auto' }}>
+                {!p.archived && (
+                  <button className="dot-btn" title="Edit" onClick={() => onEdit(p)}>
+                    <Icon name="edit" size={14} />
+                  </button>
+                )}
+                {p.archived ? (
+                  <button className="dot-btn" title="Restore" onClick={() => onRestore(p.id)}>
+                    <Icon name="undo" size={14} />
+                  </button>
+                ) : (
+                  <button className="dot-btn" title="Archive" onClick={() => onArchive(p)}>
+                    <Icon name="trash" size={14} />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function emptyPartyForm() {
+  return { kind: 'client', name: '', gstin: '', stateCode: '', email: '', phone: '' };
 }

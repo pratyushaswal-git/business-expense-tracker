@@ -27,9 +27,94 @@ db.version(3).stores({
   categories: '++id, name, type, userId',
 });
 
+// v4 — add `businesses` table for onboarding (name, persona, GST opt-in, state).
+// Auto-stub a business row for existing users so they don't re-onboard.
+db.version(4)
+  .stores({
+    transactions: '++id, date, type, category, amount, userId, mode, deletedAt',
+    categories: '++id, name, type, userId',
+    businesses: '++id, userId',
+  })
+  .upgrade(async (tx) => {
+    const catCount = await tx.table('categories').count();
+    if (catCount === 0) return; // brand-new user — wizard will create one
+    const existing = await tx.table('businesses').toArray();
+    if (existing.length > 0) return; // shouldn't happen but safe
+    await tx.table('businesses').add({
+      userId: 'local',
+      name: 'My Business',
+      persona: 'custom',
+      stateCode: '',
+      gstEnabled: false,
+      gstin: null,
+      currency: 'INR',
+      fyStartMonth: 4,
+      onboardedAt: Date.now(),
+    });
+  });
+
+// v5 — add `accounts` table (multi-account ledger, opt-in).
+//   - Every business has at least one "Primary" account (auto-seeded).
+//   - Transactions reference an `accountId`. UI only shows the picker when
+//     `business.multiAccountEnabled` is true; otherwise everything implicitly
+//     goes into the default account.
+db.version(5)
+  .stores({
+    transactions: '++id, date, type, category, amount, userId, mode, deletedAt, accountId',
+    categories: '++id, name, type, userId',
+    businesses: '++id, userId',
+    accounts: '++id, businessId',
+  })
+  .upgrade(async (tx) => {
+    const businesses = await tx.table('businesses').toArray();
+    if (businesses.length === 0) return; // brand-new user — onboarding will create both
+    const accountsTable = tx.table('accounts');
+    const txTable = tx.table('transactions');
+
+    for (const biz of businesses) {
+      const have = await accountsTable.where('businessId').equals(biz.id).count();
+      if (have > 0) continue;
+      const accountId = await accountsTable.add({
+        businessId: biz.id,
+        name: 'Primary',
+        kind: 'bank',
+        openingBalance: 0,
+        archived: false,
+        createdAt: Date.now(),
+      });
+      // Backfill: every existing transaction belongs to the default account.
+      await txTable.toCollection().modify((t) => {
+        if (!t.accountId) t.accountId = accountId;
+      });
+    }
+  });
+
+// v6 — add `parties` table (clients & vendors). Transactions optionally link
+// via partyId. Also adds optional unindexed `tags`, `gstRate`, `partyGstin`,
+// `hsnSac`, `invoiceNo`, `isGstClaimable` fields — no migration needed for
+// those since Dexie schema only declares indexes.
+db.version(6).stores({
+  transactions: '++id, date, type, category, amount, userId, mode, deletedAt, accountId, partyId',
+  categories: '++id, name, type, userId',
+  businesses: '++id, userId',
+  accounts: '++id, businessId',
+  parties: '++id, businessId, kind',
+});
+
 export const LOCAL_USER_ID = 'local';
 
 export const MODES = ['UPI', 'Card', 'Bank', 'Cash'];
+
+export const ACCOUNT_KINDS = [
+  { key: 'bank',   label: 'Bank account', icon: 'wallet' },
+  { key: 'cash',   label: 'Cash',         icon: 'wallet' },
+  { key: 'upi',    label: 'UPI wallet',   icon: 'wallet' },
+  { key: 'card',   label: 'Credit card',  icon: 'wallet' },
+  { key: 'wallet', label: 'Other wallet', icon: 'wallet' },
+];
+
+// Indian GST rates (slabs); 0 = exempt / nil-rated.
+export const GST_RATES = [0, 5, 12, 18, 28];
 
 // ---------- soft-delete helpers ----------
 

@@ -1,5 +1,7 @@
 import { db, LOCAL_USER_ID, MODES } from './db.js';
 import { seedCategoriesIfEmpty } from './seed.js';
+import { getBusiness } from '../hooks/useBusiness.js';
+import { getDefaultAccountId } from '../hooks/useAccounts.js';
 
 // Deterministic PRNG so the demo dataset is the same each time.
 function mulberry32(seed) {
@@ -39,7 +41,7 @@ function dateNDaysAgo(days) {
   return d.toISOString().slice(0, 10);
 }
 
-export function generateDemoTransactions(now = new Date()) {
+export function generateDemoTransactions({ accountId = null } = {}) {
   const rand = mulberry32(42);
   const rows = [];
 
@@ -57,6 +59,7 @@ export function generateDemoTransactions(now = new Date()) {
         amount: randAmount(rand, bucket.range),
         note: pick(rand, bucket.notes),
         mode: pick(rand, MODES),
+        accountId,
         userId: LOCAL_USER_ID,
         createdAt: Date.now() - day * 86400_000 + i,
       });
@@ -67,7 +70,9 @@ export function generateDemoTransactions(now = new Date()) {
 
 export async function loadDemoData() {
   await seedCategoriesIfEmpty();
-  const rows = generateDemoTransactions();
+  const biz = await getBusiness();
+  const accountId = biz ? await getDefaultAccountId(biz.id) : null;
+  const rows = generateDemoTransactions({ accountId });
   await db.transaction('rw', db.transactions, async () => {
     await db.transactions.clear();
     await db.transactions.bulkAdd(rows);

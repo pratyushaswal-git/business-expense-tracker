@@ -2,6 +2,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../lib/icons.jsx';
 import { fmtINR, fmtDate } from '../lib/format.js';
 import { MODES, softDeleteTransaction, restoreTransaction } from '../db/db.js';
+import { useBusiness } from '../hooks/useBusiness.js';
+import { useAllParties } from '../hooks/useParties.js';
 import EmptyState from './EmptyState.jsx';
 import { useToast } from './Toast.jsx';
 
@@ -80,6 +82,20 @@ export default function TransactionsTable({
   const [sort, setSort] = useState(defaultSort);
   const [page, setPage] = useState(1);
   const { toast } = useToast();
+  const business = useBusiness();
+  const partiesList = useAllParties(business?.id) || [];
+  const partyById = useMemo(() => {
+    const map = new Map();
+    for (const p of partiesList) map.set(p.id, p);
+    return map;
+  }, [partiesList]);
+
+  // Collect unique tags across the input rows for the filter dropdown.
+  const tagOptions = useMemo(() => {
+    const set = new Set();
+    for (const t of transactions) for (const tag of (t.tags || [])) set.add(tag);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [transactions]);
 
   async function handleDelete(t) {
     const row = await softDeleteTransaction(t.id);
@@ -114,6 +130,9 @@ export default function TransactionsTable({
     if (filters.category && filters.category !== 'all') rows = rows.filter((t) => t.category === filters.category);
     if (filters.month && filters.month !== 'all') rows = rows.filter((t) => t.date.startsWith(filters.month));
     if (filters.mode && filters.mode !== 'all') rows = rows.filter((t) => (t.mode || 'Cash') === filters.mode);
+    if (filters.tag && filters.tag !== 'all') {
+      rows = rows.filter((t) => (t.tags || []).includes(filters.tag));
+    }
     return rows;
   }, [transactions, search, filters]);
 
@@ -133,7 +152,7 @@ export default function TransactionsTable({
   const safePage = Math.min(page, totalPages);
   const rows = sorted.slice((safePage - 1) * pageSize, safePage * pageSize);
 
-  useEffect(() => { setPage(1); }, [search, filters.type, filters.category, filters.month, filters.mode, pageSize]);
+  useEffect(() => { setPage(1); }, [search, filters.type, filters.category, filters.month, filters.mode, filters.tag, pageSize]);
 
   const allCats = [...categories.expense, ...categories.income].map((c) => c.name);
 
@@ -158,6 +177,12 @@ export default function TransactionsTable({
             <option value="all">All modes</option>
             {MODES.map((m) => <option key={m} value={m}>{m}</option>)}
           </select>
+          {tagOptions.length > 0 && (
+            <select className="input" value={filters.tag || 'all'} onChange={(e) => setFilters((f) => ({ ...f, tag: e.target.value }))}>
+              <option value="all">All tags</option>
+              {tagOptions.map((t) => <option key={t} value={t}>#{t}</option>)}
+            </select>
+          )}
         </div>
       )}
       <div style={{ overflowX: 'auto' }}>
@@ -188,7 +213,22 @@ export default function TransactionsTable({
                     <span>{t.category}</span>
                   </span>
                 </td>
-                <td style={{ color: 'var(--text-secondary)' }}>{t.note || '—'}</td>
+                <td style={{ color: 'var(--text-secondary)' }}>
+                  <div>{t.note || '—'}</div>
+                  {t.partyId && partyById.get(t.partyId) && (
+                    <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
+                      {partyById.get(t.partyId).kind === 'client' ? '🧾 ' : '🛒 '}
+                      {partyById.get(t.partyId).name}
+                    </div>
+                  )}
+                  {(t.tags || []).length > 0 && (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                      {t.tags.map((tag) => (
+                        <span key={tag} className="tag-chip mini">#{tag}</span>
+                      ))}
+                    </div>
+                  )}
+                </td>
                 <td><span className="mode-pill">{t.mode || 'Cash'}</span></td>
                 <td style={{ textAlign: 'right' }}>
                   <span className={t.type === 'income' ? 'amount-income' : 'amount-expense'}>

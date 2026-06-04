@@ -7,7 +7,7 @@ import { useCategories } from '../hooks/useCategories.js';
 import { useBusiness } from '../hooks/useBusiness.js';
 import { getDefaultAccountId } from '../hooks/useAccounts.js';
 import { fmtINR } from '../lib/format.js';
-import { useToast } from './Toast.jsx';
+import { useSafeWrite } from '../lib/safeWrite.js';
 
 const today = () => new Date().toISOString().slice(0, 10);
 
@@ -25,7 +25,7 @@ const today = () => new Date().toISOString().slice(0, 10);
 export default function QuickAdd({ onNeedsModal }) {
   const categories = useCategories();
   const business = useBusiness();
-  const { toast } = useToast();
+  const safeWrite = useSafeWrite();
   const [value, setValue] = useState('');
   const [preview, setPreview] = useState(null);
 
@@ -52,24 +52,32 @@ export default function QuickAdd({ onNeedsModal }) {
       return;
     }
     const accountId = business ? await getDefaultAccountId(business.id) : null;
-    await db.transactions.add({
-      date: today(),
-      type: parsed.type,
-      category: parsed.category,
-      amount: parsed.amount,
-      note: sanitizeText(parsed.note),
-      mode: parsed.mode,
-      accountId,
-      userId: LOCAL_USER_ID,
-      createdAt: Date.now(),
-    });
-    toast({
-      type: 'success',
-      title: `${parsed.type === 'income' ? 'Income' : 'Expense'} added`,
-      description: `${parsed.category} · ${fmtINR(parsed.amount)} · ${parsed.mode}`,
-    });
-    setValue('');
-    setPreview(null);
+    try {
+      await safeWrite(
+        () => db.transactions.add({
+          date: today(),
+          type: parsed.type,
+          category: parsed.category,
+          amount: parsed.amount,
+          note: sanitizeText(parsed.note),
+          mode: parsed.mode,
+          accountId,
+          userId: LOCAL_USER_ID,
+          createdAt: Date.now(),
+        }),
+        {
+          success: {
+            title: `${parsed.type === 'income' ? 'Income' : 'Expense'} added`,
+            description: `${parsed.category} · ${fmtINR(parsed.amount)} · ${parsed.mode}`,
+          },
+          error: { title: 'Could not save transaction' },
+        },
+      );
+      setValue('');
+      setPreview(null);
+    } catch {
+      // keep the input populated so the user can adjust and retry
+    }
   }
 
   return (

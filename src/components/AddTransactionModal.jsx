@@ -9,6 +9,7 @@ import { useParties, getParty } from '../hooks/useParties.js';
 import { sanitizeText } from '../lib/sanitize.js';
 import { computeGstSplit } from '../lib/gst.js';
 import { fmtINR } from '../lib/format.js';
+import { useSafeWrite } from '../lib/safeWrite.js';
 import TagInput from './TagInput.jsx';
 
 const today = () => new Date().toISOString().slice(0, 10);
@@ -40,6 +41,7 @@ export default function AddTransactionModal({ open, onClose, initial }) {
   const accounts = useAccounts(business?.id) || [];
   const multiAccount = !!business?.multiAccountEnabled && accounts.length > 1;
   const gstOn = !!business?.gstEnabled;
+  const safeWrite = useSafeWrite();
   const [type, setType] = useState('expense');
   const [form, setForm] = useState(emptyForm(''));
   const [error, setError] = useState('');
@@ -120,7 +122,7 @@ export default function AddTransactionModal({ open, onClose, initial }) {
       partyGstin = p?.gstin || null;
     }
 
-    await db.transactions.add({
+    const row = {
       date: form.date,
       type,
       category: form.category,
@@ -130,7 +132,6 @@ export default function AddTransactionModal({ open, onClose, initial }) {
       accountId: accountId || null,
       partyId: form.partyId ? Number(form.partyId) : null,
       tags: form.tags || [],
-      // GST fields are stored only when the user enabled GST AND set a rate.
       ...(gstOn && Number(form.gstRate) > 0
         ? {
             gstRate: Number(form.gstRate),
@@ -142,8 +143,23 @@ export default function AddTransactionModal({ open, onClose, initial }) {
         : {}),
       userId: LOCAL_USER_ID,
       createdAt: Date.now(),
-    });
-    onClose();
+    };
+    try {
+      await safeWrite(
+        () => db.transactions.add(row),
+        {
+          success: {
+            title: `${type === 'income' ? 'Income' : 'Expense'} added`,
+            description: `${form.category} · ${fmtINR(amt)}`,
+          },
+          error: { title: 'Could not save transaction' },
+        },
+      );
+      onClose();
+    } catch {
+      // safeWrite already fired the error toast; leave the modal open so the
+      // user can adjust and retry without losing what they typed.
+    }
   }
 
   return (

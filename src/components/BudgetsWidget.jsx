@@ -3,13 +3,25 @@ import { fmtINR } from '../lib/format.js';
 import { categoryHex } from '../lib/categoryColor.js';
 import { budgetStatus } from '../hooks/useBudgets.js';
 import { currentMonthKey } from '../lib/period.js';
+import EmptyHint from './EmptyHint.jsx';
 
 /**
  * Per-category budget progress bars for the current month.
- * Parent decides when to render (only when at least one budget exists).
+ * When no budgets are configured, falls back to a first-run hint.
  */
 export default function BudgetsWidget({ budgets, transactions }) {
-  if (!budgets || budgets.length === 0) return null;
+  if (!budgets || budgets.length === 0) {
+    return (
+      <EmptyHint
+        id="budgets"
+        icon="target"
+        title="Set monthly budgets"
+        message="Track per-category spending caps. We'll warn you at 80% and again at the limit."
+        to="/settings"
+        action="Set budgets"
+      />
+    );
+  }
   const monthKey = currentMonthKey();
 
   return (

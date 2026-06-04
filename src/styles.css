@@ -956,6 +956,484 @@ svg { display: block; }
   gap: 18px;
 }
 
+/* ---------- collapsible Settings sections (<details>-based) ---------- */
+.section-card {
+  /* extends .card */
+  padding: 0;
+}
+.section-card > .section-header {
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  padding: 18px 20px;
+  margin-bottom: 0;
+}
+.section-card > .section-header::-webkit-details-marker { display: none; }
+.section-card > .section-header::after {
+  content: '';
+  margin-left: auto;
+  width: 8px; height: 8px;
+  border-right: 2px solid var(--text-muted);
+  border-bottom: 2px solid var(--text-muted);
+  transform: rotate(45deg);
+  transition: transform .15s ease;
+  align-self: center;
+  flex-shrink: 0;
+}
+.section-card:not([open]) > .section-header::after { transform: rotate(-45deg); }
+.section-card:not([open]) > .section-header { padding-bottom: 18px; }
+.section-card > *:not(.section-header) {
+  padding-left: 20px;
+  padding-right: 20px;
+}
+.section-card > *:last-child {
+  padding-bottom: 18px;
+}
+[data-density='compact'] .section-card > .section-header { padding: 14px 16px; }
+[data-density='compact'] .section-card > *:not(.section-header) { padding-left: 16px; padding-right: 16px; }
+[data-density='compact'] .section-card > *:last-child { padding-bottom: 14px; }
+
+/* ---------- responsive transactions table (card layout below 600px) ---------- */
+@media (max-width: 600px) {
+  /* Hide the original table header — we'll use the data hierarchy instead */
+  .txn-table thead { display: none; }
+  .txn-table, .txn-table tbody, .txn-table tr {
+    display: block;
+  }
+  /* Each row becomes a small card */
+  .txn-table tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    align-items: baseline;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    background: var(--card-bg);
+  }
+  .txn-table tbody tr:hover { background: var(--card-bg); }
+  .txn-table tbody td {
+    display: block;
+    padding: 0;
+    border-bottom: none;
+    vertical-align: baseline;
+  }
+  /* S.N column — hide */
+  .txn-table tbody td:nth-child(1) { display: none; }
+  /* Date — small, on the right of the first row */
+  .txn-table tbody td:nth-child(2) {
+    grid-column: 2;
+    grid-row: 1;
+    font-size: 11px;
+    color: var(--text-muted);
+    text-align: right;
+    white-space: nowrap;
+  }
+  /* Category (with swatch) — left, first row, bigger */
+  .txn-table tbody td:nth-child(3) {
+    grid-column: 1;
+    grid-row: 1;
+    font-weight: 700;
+  }
+  /* Note / sub-category — span both columns under the first row */
+  .txn-table tbody td:nth-child(4) {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+  /* Mode — bottom-left */
+  .txn-table tbody td:nth-child(5) {
+    grid-column: 1;
+    grid-row: 3;
+  }
+  /* Amount — bottom-right, bigger */
+  .txn-table tbody td:nth-child(6) {
+    grid-column: 2;
+    grid-row: 3;
+    text-align: right;
+    font-size: 15px;
+  }
+  /* Delete action — corner of the last row */
+  .txn-table tbody td:nth-child(7) {
+    grid-column: 2;
+    grid-row: 1;
+    grid-row-start: 1;
+    justify-self: end;
+    /* Tuck the delete button next to the date — date moves to span 1 column above */
+    display: none;
+  }
+  /* Surface delete as the swipe-area; let the user long-press the row instead.
+     Showing it via a small floating chip on the row's bottom-right would clash with amount.
+     For now, expose it as a tiny icon at the top-right corner above the date. */
+  .txn-table tbody tr {
+    position: relative;
+  }
+  .txn-table tbody td:nth-child(7) {
+    display: block;
+    position: absolute;
+    top: 6px;
+    right: 6px;
+    grid-column: unset;
+    grid-row: unset;
+  }
+  .txn-table tbody td:nth-child(7) .dot-btn {
+    width: 24px;
+    height: 24px;
+  }
+  /* When delete is positioned absolutely at top-right, date needs room — push it down */
+  .txn-table tbody td:nth-child(2) {
+    margin-top: 18px;
+  }
+  /* Make the empty-state "no rows match" still readable */
+  .txn-table tbody tr td[colspan] {
+    display: block;
+    grid-column: 1 / -1;
+  }
+  .txn-table thead th {
+    /* keep sticky styles inert at mobile */
+    position: static;
+  }
+  /* Pagination wrap tighter */
+  .pagination { gap: 4px; }
+}
+
+/* ---------- 375px hardening ---------- */
+@media (max-width: 380px) {
+  /* Tighter outer padding so cards can breathe */
+  .page { padding: 14px 12px 24px; gap: 12px; }
+  .card { padding: 14px 16px; }
+  .card-header { margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  .card-actions { margin-left: 0; flex-wrap: wrap; }
+
+  /* Modal compression */
+  .modal { padding: 18px; }
+  .modal-grid-2 { grid-template-columns: 1fr; gap: 10px; }
+
+  /* Wizard + command palette */
+  .wizard, .cmdk { max-width: 96vw; }
+  .wizard-head, .wizard-body, .wizard-foot { padding-left: 16px; padding-right: 16px; }
+  .cmdk-input { padding: 12px 14px; }
+  .cmdk-list { padding: 4px; }
+  .persona-grid { grid-template-columns: 1fr; }
+
+  /* Settings sub-grids that try to fit two columns at 180px */
+  .biz-grid { grid-template-columns: 1fr; gap: 12px; }
+  .acct-balance-grid { grid-template-columns: 1fr; gap: 8px; }
+
+  /* Topbar: search to its own full-width row */
+  .topbar { padding: 12px 14px; gap: 8px; }
+  .greet-h1 { font-size: 16px; }
+  .greet-sub { display: none; }
+  .search { width: 100%; order: 10; flex: 1 1 100%; }
+  .topbar-right { gap: 6px; }
+  .topbar-right .btn { padding: 8px 10px; font-size: 12px; }
+
+  /* Tighter buttons / chips */
+  .btn { padding: 8px 12px; font-size: 12px; }
+  .chip { padding: 4px 8px; font-size: 11px; }
+
+  /* Section card cuddles tighter */
+  .section-card > .section-header { padding: 14px 16px; }
+  .section-card > *:not(.section-header) { padding-left: 16px; padding-right: 16px; }
+}
+
+/* ---------- accessibility — focus rings + reduced motion ---------- */
+:focus { outline: none; }
+:focus-visible {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+  border-radius: 6px;
+}
+/* Inputs already use border-color on focus; suppress the double-ring */
+.input:focus-visible {
+  outline: none;
+  border-color: var(--brand);
+  box-shadow: 0 0 0 3px var(--brand-soft);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ---------- chart tooltips ---------- */
+.chart-tooltip {
+  position: absolute;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  padding: 8px 12px;
+  font-size: 12px;
+  box-shadow: var(--shadow-pop);
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  transform: translate(-50%, calc(-100% - 12px));
+  transition: opacity .12s ease, transform .15s ease;
+}
+.chart-tooltip-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+.chart-tooltip-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+}
+.chart-tooltip-swatch {
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.chart-tooltip-label {
+  color: var(--text-secondary);
+}
+.chart-tooltip-value {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.chart-host { position: relative; }
+.bar-rect-active { filter: brightness(0.9); }
+
+/* ---------- settings collapsible sections ---------- */
+.settings-section {
+  display: block;
+  background: transparent;
+}
+.settings-section-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  margin: 0 0 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: var(--text-muted);
+  cursor: pointer;
+  user-select: none;
+  list-style: none;
+  transition: color .12s ease;
+}
+.settings-section-summary::-webkit-details-marker { display: none; }
+.settings-section-summary:hover { color: var(--text-primary); }
+.settings-section-summary svg {
+  transition: transform .15s ease;
+  color: inherit;
+  flex-shrink: 0;
+}
+.settings-section:not([open]) > .settings-section-summary svg {
+  transform: rotate(-90deg);
+}
+.settings-section-body {
+  /* Reset spacing — children supply their own card padding. */
+  display: block;
+}
+
+/* ---------- responsive transactions table (mobile card layout) ---------- */
+@media (max-width: 600px) {
+  .txn-table thead { display: none; }
+  .txn-table, .txn-table tbody { display: block; }
+  .txn-table tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 4px 12px;
+    padding: 12px 14px;
+    margin-bottom: 8px;
+    border: 1px solid var(--card-border);
+    border-radius: 12px;
+    background: var(--card-bg);
+    align-items: center;
+  }
+  .txn-table tr:hover { background: var(--hover-bg); }
+  .txn-table tr:last-child td { border-bottom: none; }
+  .txn-table td {
+    display: block;
+    border: none;
+    padding: 0;
+    line-height: 1.4;
+    vertical-align: baseline;
+  }
+  /* S.N column — hide entirely on mobile */
+  .txn-table td:nth-child(1) { display: none; }
+  /* Date — small subtle, top-left */
+  .txn-table td:nth-child(2) {
+    grid-column: 1 / 2;
+    font-size: 11px;
+    color: var(--text-muted);
+    order: 1;
+  }
+  /* Amount — big, top-right, mirrors date */
+  .txn-table td:nth-child(6) {
+    grid-column: 2 / 3;
+    text-align: right;
+    font-size: 16px;
+    order: 2;
+  }
+  /* Category — main line */
+  .txn-table td:nth-child(3) {
+    grid-column: 1 / 2;
+    font-weight: 600;
+    order: 3;
+  }
+  /* Mode pill — top of right column under amount */
+  .txn-table td:nth-child(5) {
+    grid-column: 2 / 3;
+    text-align: right;
+    order: 4;
+  }
+  /* Sub-category / note (and party + tags rendered inside) — full width below */
+  .txn-table td:nth-child(4) {
+    grid-column: 1 / 3;
+    font-size: 12px;
+    color: var(--text-secondary);
+    order: 5;
+  }
+  /* Actions (delete) — bottom-right corner */
+  .txn-table td:nth-child(7) {
+    grid-column: 2 / 3;
+    text-align: right;
+    order: 6;
+  }
+  /* Inside a mobile card, the trash button should align right */
+  .txn-table td:nth-child(7) .dot-btn { margin-left: auto; }
+  /* Tighten filter row */
+  .txn-filters { gap: 6px; }
+  .txn-filters > select.input { font-size: 12px; padding: 8px 10px; }
+  /* Sticky thead is moot when thead is hidden */
+  .txn-table thead th { position: static; }
+}
+
+/* ---------- 375px hardening (iPhone-SE class) ---------- */
+@media (max-width: 380px) {
+  /* Page rhythm — reclaim vertical space */
+  .page { padding: 14px 14px 24px; gap: 10px; }
+  .card { padding: 14px; }
+  .card-header { margin-bottom: 12px; flex-wrap: wrap; }
+  .card-title { font-size: 14px; }
+  .card-actions { gap: 4px; flex-wrap: wrap; }
+
+  /* Single-column grids — 180px minmax doesn't fit */
+  .biz-grid,
+  .acct-balance-grid { grid-template-columns: 1fr; }
+
+  /* Modals — already 92vw but tighten inner padding */
+  .modal { padding: 18px 16px; max-height: 92vh; }
+  .modal-title { font-size: 16px; }
+
+  /* Wizard */
+  .wizard { max-width: 96vw; }
+  .wizard-head { padding: 18px 16px 12px; }
+  .wizard-body { padding: 16px; }
+  .wizard-foot { padding: 12px 16px; }
+
+  /* Command palette */
+  .cmdk { max-width: 96vw; margin-top: -5vh; }
+  .cmdk-input { padding: 12px 14px; }
+  .cmdk-item { padding: 8px 10px; gap: 8px; }
+  .cmdk-hint { display: none; }
+
+  /* Topbar — search to its own row, full-width */
+  .topbar { padding: 12px 14px; gap: 8px; }
+  .topbar > div:nth-of-type(1) { flex: 1 1 100%; }
+  .topbar-right { flex-wrap: wrap; gap: 6px; width: 100%; }
+  .search { width: 100%; flex: 1 1 100%; order: 10; }
+  .btn { padding: 8px 12px; font-size: 12px; }
+  .icon-btn { width: 36px; height: 36px; }
+
+  /* Sidebar drawer — slim a touch */
+  .sidebar { width: 220px; padding: 18px 14px; }
+
+  /* Metric card text */
+  .metric { padding: 14px; min-height: 130px; }
+  .metric-value { font-size: 20px; }
+
+  /* GST preview rows */
+  .gst-preview { padding: 10px; font-size: 12px; }
+
+  /* Empty hint tightens to single-column */
+  .empty-hint { padding: 12px 14px; gap: 10px; flex-wrap: wrap; }
+  .empty-hint-action { flex: 1 1 100%; justify-content: center; }
+  .empty-hint-close { position: absolute; top: 8px; right: 8px; }
+  .empty-hint { position: relative; }
+}
+
+/* ---------- empty hint (first-run CTAs on Dashboard) ---------- */
+.empty-hint {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 14px;
+  border: 1px dashed var(--card-border);
+  background: var(--card-bg);
+}
+.empty-hint-ico {
+  width: 32px; height: 32px;
+  border-radius: 10px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.empty-hint-text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.empty-hint-text strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.empty-hint-text span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+.empty-hint-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--brand);
+  background: var(--brand-soft);
+  text-decoration: none;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.empty-hint-action:hover { background: var(--brand); color: white; }
+.empty-hint-close {
+  width: 24px; height: 24px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  color: var(--text-muted);
+  flex-shrink: 0;
+}
+.empty-hint-close:hover { background: var(--hover-bg); color: var(--text-primary); }
+
 /* ---------- recurring due widget ---------- */
 .recurring-due {
   padding: 0;

@@ -3,34 +3,77 @@ import { Icon } from '../lib/icons.jsx';
 import { fmtINR, fmtDate } from '../lib/format.js';
 import { approveRecurring, skipRecurring } from '../hooks/useRecurring.js';
 import { useToast } from './Toast.jsx';
+import { useSafeWrite } from '../lib/safeWrite.js';
+import EmptyHint from './EmptyHint.jsx';
 
 /**
- * Compact "N recurring due" pill on Dashboard. Click to expand into an inline
- * panel with Approve / Skip / Approve-all controls. Nothing materialises until
- * the user clicks approve — recurring transactions are *proposed*, never auto-inserted.
+ * Three render states:
+ *   - `rules` has entries → compact "N due" pill that expands inline
+ *   - `rules` empty but `totalCount > 0` → render nothing (user has rules, nothing's due today — no need to clutter Dashboard)
+ *   - `rules` empty AND `totalCount === 0` → first-run EmptyHint pointing to Settings
+ *
+ * Nothing materialises until the user clicks Approve — recurring transactions
+ * are always proposed, never auto-inserted.
  */
-export default function RecurringDueWidget({ rules }) {
+export default function RecurringDueWidget({ rules, totalCount = 0 }) {
   const [open, setOpen] = useState(false);
   const { toast } = useToast();
-  if (!rules || rules.length === 0) return null;
+  const safeWrite = useSafeWrite();
+  const due = rules || [];
+
+  if (due.length === 0) {
+    if (totalCount === 0) {
+      return (
+        <EmptyHint
+          id="recurring-rules"
+          icon="clock"
+          title="Set up recurring transactions"
+          message="Rent, salaries, SaaS — propose them on schedule, approve in one tap."
+          to="/settings"
+          action="Add a rule"
+        />
+      );
+    }
+    return null;
+  }
 
   async function approveOne(rule) {
-    await approveRecurring(rule);
-    toast({
-      type: 'success',
-      title: `${rule.name} added`,
-      description: `${rule.template?.category} · ${fmtINR(rule.template?.amount)}`,
-    });
+    try {
+      await safeWrite(
+        () => approveRecurring(rule),
+        {
+          success: { title: `${rule.name} added`, description: `${rule.template?.category} · ${fmtINR(rule.template?.amount)}` },
+          error: { title: `Couldn't add ${rule.name}` },
+        },
+      );
+    } catch { /* toast already fired */ }
   }
 
   async function skipOne(rule) {
-    await skipRecurring(rule);
-    toast({ type: 'info', title: `Skipped ${rule.name}` });
+    try {
+      await safeWrite(
+        () => skipRecurring(rule),
+        {
+          success: { title: `Skipped ${rule.name}` },
+          error: { title: `Couldn't skip ${rule.name}` },
+        },
+      );
+    } catch { /* toast already fired */ }
   }
 
   async function approveAll() {
-    for (const r of rules) await approveRecurring(r);
-    toast({ type: 'success', title: `${rules.length} recurring entries added` });
+    let failed = 0;
+    for (const r of due) {
+      try { await approveRecurring(r); }
+      catch { failed += 1; }
+    }
+    if (failed === 0) {
+      toast({ type: 'success', title: `${due.length} recurring entries added` });
+    } else if (failed === due.length) {
+      toast({ type: 'error', title: 'Could not add any entries', description: 'Check your storage and try again.' });
+    } else {
+      toast({ type: 'warning', title: `${due.length - failed} added, ${failed} failed` });
+    }
     setOpen(false);
   }
 
@@ -46,7 +89,7 @@ export default function RecurringDueWidget({ rules }) {
           <Icon name="clock" size={14} strokeWidth={2.4} />
         </span>
         <div className="recurring-due-text">
-          <strong>{rules.length} recurring {rules.length === 1 ? 'entry' : 'entries'} due</strong>
+          <strong>{due.length} recurring {due.length === 1 ? 'entry' : 'entries'} due</strong>
           <span>{open ? 'Approve or skip each one below' : 'Click to review and confirm'}</span>
         </div>
         <span className="recurring-due-chev">
@@ -58,11 +101,11 @@ export default function RecurringDueWidget({ rules }) {
         <div className="recurring-due-body">
           <div style={{ display: 'flex', justifyContent: 'flex-end', marginBottom: 8 }}>
             <button className="btn btn-primary" onClick={approveAll}>
-              <Icon name="check" size={14} strokeWidth={2.4} /> Approve all ({rules.length})
+              <Icon name="check" size={14} strokeWidth={2.4} /> Approve all ({due.length})
             </button>
           </div>
           <div style={{ display: 'grid', gap: 6 }}>
-            {rules.map((r) => (
+            {due.map((r) => (
               <div key={r.id} className="recurring-row">
                 <div className="recurring-meta">
                   <div className="recurring-name">{r.name}</div>

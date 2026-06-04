@@ -1,9 +1,13 @@
+import { useRef, useState } from 'react';
 import { fmtINR } from '../../lib/format.js';
 import { useChartWidth, niceMax } from './useChartWidth.js';
+import TooltipChip from './TooltipChip.jsx';
 
 // series: [{ label, color, data: [{ x, y }] }] — x shared across series.
 export default function LineChart({ series, height = 280 }) {
   const [ref, w] = useChartWidth(620);
+  const [hoverIdx, setHoverIdx] = useState(null);
+  const svgRef = useRef(null);
   const all = series.flatMap((s) => s.data.map((p) => p.y));
   const max = Math.max(1, ...all);
   const top = niceMax(max);
@@ -14,9 +18,33 @@ export default function LineChart({ series, height = 280 }) {
   const innerH = height - padTop - padBottom;
   const labels = series[0]?.data.map((p) => p.x) || [];
 
+  function onMove(e) {
+    if (!svgRef.current || labels.length === 0) return;
+    const rect = svgRef.current.getBoundingClientRect();
+    const x = e.clientX - rect.left - padLeft;
+    if (x < 0 || x > innerW) { setHoverIdx(null); return; }
+    const step = innerW / Math.max(1, labels.length - 1);
+    const idx = Math.round(x / step);
+    if (idx >= 0 && idx < labels.length) setHoverIdx(idx);
+  }
+
+  const hoverX = hoverIdx != null
+    ? padLeft + (hoverIdx / Math.max(1, labels.length - 1)) * innerW
+    : 0;
+  // Tooltip Y: rough average of all series values at this idx, clamped near top
+  const hoverY = hoverIdx != null
+    ? Math.max(padTop, padTop + innerH - (Math.max(...series.map((s) => s.data[hoverIdx]?.y || 0)) / top) * innerH)
+    : 0;
+
   return (
-    <div ref={ref} style={{ width: '100%' }}>
-      <svg width={w} height={height}>
+    <div ref={ref} className="chart-host" style={{ width: '100%' }}>
+      <svg
+        ref={svgRef}
+        width={w}
+        height={height}
+        onMouseMove={onMove}
+        onMouseLeave={() => setHoverIdx(null)}
+      >
         {tickValues.map((t, i) => {
           const y = padTop + innerH - (t / top) * innerH;
           return (
@@ -30,6 +58,19 @@ export default function LineChart({ series, height = 280 }) {
           const x = padLeft + (i / (labels.length - 1 || 1)) * innerW;
           return <text key={i} x={x} y={height - 10} fontSize="11" textAnchor="middle" fill="var(--text-muted)">{lab}</text>;
         })}
+        {/* Crosshair */}
+        {hoverIdx != null && (
+          <line
+            x1={hoverX}
+            x2={hoverX}
+            y1={padTop}
+            y2={padTop + innerH}
+            stroke="var(--text-muted)"
+            strokeDasharray="3 4"
+            opacity="0.6"
+            pointerEvents="none"
+          />
+        )}
         {series.map((s, si) => {
           const pts = s.data.map((p, i) => {
             const x = padLeft + (i / (s.data.length - 1 || 1)) * innerW;
@@ -52,9 +93,16 @@ export default function LineChart({ series, height = 280 }) {
                 <animate attributeName="stroke-dasharray" from="2000 2000" to="2000 0" dur=".9s" fill="freeze" />
               </path>
               {pts.map((p, i) => (
-                <circle key={i} cx={p[0]} cy={p[1]} r="3" fill="var(--card-bg)" stroke={s.color} strokeWidth="2">
-                  <title>{`${s.label} ${s.data[i].x}: ${fmtINR(s.data[i].y)}`}</title>
-                </circle>
+                <circle
+                  key={i}
+                  cx={p[0]}
+                  cy={p[1]}
+                  r={i === hoverIdx ? 5 : 3}
+                  fill="var(--card-bg)"
+                  stroke={s.color}
+                  strokeWidth="2"
+                  style={{ transition: 'r .12s ease' }}
+                />
               ))}
             </g>
           );
@@ -68,6 +116,17 @@ export default function LineChart({ series, height = 280 }) {
           </div>
         ))}
       </div>
+      {hoverIdx != null && (
+        <TooltipChip x={hoverX} y={hoverY} title={labels[hoverIdx]}>
+          {series.map((s, i) => (
+            <div className="chart-tooltip-row" key={i}>
+              <span className="chart-tooltip-swatch" style={{ background: s.color }} />
+              <span className="chart-tooltip-label">{s.label}</span>
+              <span className="chart-tooltip-value">{fmtINR(s.data[hoverIdx]?.y || 0)}</span>
+            </div>
+          ))}
+        </TooltipChip>
+      )}
     </div>
   );
 }

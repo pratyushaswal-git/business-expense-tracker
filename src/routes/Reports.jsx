@@ -9,6 +9,7 @@ import LineChart from '../components/charts/LineChart.jsx';
 import DonutChart from '../components/charts/DonutChart.jsx';
 import HorizontalBars from '../components/charts/HorizontalBars.jsx';
 import ExportModal from '../components/ExportModal.jsx';
+import { Skeleton, SkeletonChartPanel, SkeletonRows } from '../components/Skeleton.jsx';
 
 const PERIODS = [
   { key: 'monthly', gran: 'month', label: 'Monthly' },
@@ -33,11 +34,13 @@ function topCategories(transactions, type, limit = 6) {
 export default function Reports() {
   const [period, setPeriod] = useState('monthly');
   const [exportOpen, setExportOpen] = useState(false);
-  const transactions = useLiveQuery(() => activeTransactions().toArray(), [], []);
+  // No `[]` default so we can branch on undefined for cold-load skeletons.
+  const transactions = useLiveQuery(() => activeTransactions().toArray(), []);
 
   const gran = PERIODS.find((p) => p.key === period).gran;
 
   const buckets = useMemo(() => {
+    if (!transactions) return [];
     const map = new Map();
     transactions.forEach((t) => {
       const k = bucketKey(t.date, gran);
@@ -49,10 +52,11 @@ export default function Reports() {
       .map((b) => ({ ...b, label: bucketLabel(b.key, gran), net: b.income - b.expense }));
   }, [transactions, gran]);
 
-  const topExpense = useMemo(() => topCategories(transactions, 'expense'), [transactions]);
-  const topIncome = useMemo(() => topCategories(transactions, 'income'), [transactions]);
+  const topExpense = useMemo(() => transactions ? topCategories(transactions, 'expense') : [], [transactions]);
+  const topIncome = useMemo(() => transactions ? topCategories(transactions, 'income') : [], [transactions]);
 
   const modeBreakdown = useMemo(() => {
+    if (!transactions) return [];
     const map = new Map();
     transactions.forEach((t) => {
       if (t.type !== 'expense') return;
@@ -67,7 +71,33 @@ export default function Reports() {
     { label: 'Expense', color: '#ef4d65', data: buckets.map((b) => ({ x: b.label, y: b.expense })) },
   ];
 
-  const grand = useMemo(() => totals(transactions), [transactions]);
+  const grand = useMemo(() => transactions ? totals(transactions) : { income: 0, expense: 0, net: 0 }, [transactions]);
+
+  if (transactions === undefined) {
+    return (
+      <div className="page">
+        <div className="row-2">
+          <SkeletonChartPanel height={300} />
+          <div className="card">
+            <div className="card-header"><Skeleton width={160} height={16} /></div>
+            <div style={{ display: 'grid', gap: 14 }}>
+              <Skeleton width="100%" height={68} radius={14} />
+              <Skeleton width="100%" height={68} radius={14} />
+              <Skeleton width="100%" height={68} radius={14} />
+            </div>
+          </div>
+        </div>
+        <div className="row-2">
+          <SkeletonChartPanel height={220} />
+          <SkeletonChartPanel height={220} />
+        </div>
+        <div className="card">
+          <div className="card-header"><Skeleton width={180} height={16} /></div>
+          <table className="txn-table"><tbody><SkeletonRows rows={5} cols={4} /></tbody></table>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="page">

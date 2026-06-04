@@ -27,9 +27,13 @@ import { CADENCE_KINDS, WEEKDAYS, MONTHS, describeCadence, todayIso } from '../l
 import { PERSONAS, personaLabel } from '../lib/personas.js';
 import { INDIAN_STATES, stateByCode } from '../lib/states.js';
 import { useToast } from '../components/Toast.jsx';
+import { useSafeWrite } from '../lib/safeWrite.js';
+import { Skeleton, SkeletonRows } from '../components/Skeleton.jsx';
 
 export default function Settings() {
-  const categories = useLiveQuery(() => db.categories.toArray(), [], []);
+  // No `[]` default so we can show a skeleton page on cold load. Sub-components
+  // mount once `categories` resolves — they manage their own loading after that.
+  const categories = useLiveQuery(() => db.categories.toArray(), []);
   const trash = useLiveQuery(
     () => deletedTransactions().toArray().then((rows) =>
       rows.sort((a, b) => (b.deletedAt || 0) - (a.deletedAt || 0)),
@@ -41,6 +45,7 @@ export default function Settings() {
   const { palette, setPalette } = usePalette();
   const business = useBusiness();
   const { toast } = useToast();
+  const safeWrite = useSafeWrite();
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState('expense');
   const [catError, setCatError] = useState('');
@@ -49,21 +54,36 @@ export default function Settings() {
   const [demoStatus, setDemoStatus] = useState('');
 
   async function handleRestore(t) {
-    await restoreTransaction(t.id);
-    toast({ type: 'success', title: 'Transaction restored', description: `${t.category} · ${fmtINR(t.amount)}` });
+    try {
+      await safeWrite(
+        () => restoreTransaction(t.id),
+        {
+          success: { title: 'Transaction restored', description: `${t.category} · ${fmtINR(t.amount)}` },
+          error: { title: 'Could not restore transaction' },
+        },
+      );
+    } catch { /* toast fired */ }
   }
 
   async function handlePurgeOne(t) {
     if (!window.confirm(`Permanently delete this ${t.category} transaction? This cannot be undone.`)) return;
-    await permanentlyDeleteTransaction(t.id);
-    toast({ type: 'info', title: 'Permanently deleted' });
+    try {
+      await safeWrite(
+        () => permanentlyDeleteTransaction(t.id),
+        { success: { title: 'Permanently deleted' }, error: { title: 'Could not delete' } },
+      );
+    } catch { /* toast fired */ }
   }
 
   async function handleEmptyTrash() {
     if (trash.length === 0) return;
     if (!window.confirm(`Permanently delete all ${trash.length} item${trash.length === 1 ? '' : 's'} in Trash? This cannot be undone.`)) return;
-    await db.transactions.bulkDelete(trash.map((t) => t.id));
-    toast({ type: 'info', title: 'Trash emptied' });
+    try {
+      await safeWrite(
+        () => db.transactions.bulkDelete(trash.map((t) => t.id)),
+        { success: { title: 'Trash emptied' }, error: { title: 'Could not empty trash' } },
+      );
+    } catch { /* toast fired */ }
   }
 
   const byType = (type) =>
@@ -78,8 +98,13 @@ export default function Settings() {
       (c) => c.type === newType && c.name.toLowerCase() === clean.toLowerCase(),
     );
     if (dupe) return setCatError('That category already exists.');
-    await db.categories.add({ name: clean, type: newType, userId: LOCAL_USER_ID });
-    setNewName('');
+    try {
+      await safeWrite(
+        () => db.categories.add({ name: clean, type: newType, userId: LOCAL_USER_ID }),
+        { success: { title: `Added "${clean}"` }, error: { title: 'Could not add category' } },
+      );
+      setNewName('');
+    } catch { /* toast fired */ }
   }
 
   async function handleDeleteCategory(cat) {
@@ -92,7 +117,12 @@ export default function Settings() {
       ? `"${cat.name}" is used by ${used} transaction${used === 1 ? '' : 's'}. Delete the category anyway? Existing transactions will keep the name.`
       : `Delete category "${cat.name}"?`;
     if (!window.confirm(msg)) return;
-    await db.categories.delete(cat.id);
+    try {
+      await safeWrite(
+        () => db.categories.delete(cat.id),
+        { success: { title: `Removed "${cat.name}"` }, error: { title: 'Could not delete category' } },
+      );
+    } catch { /* toast fired */ }
   }
 
   async function handleLoadDemo() {
@@ -101,29 +131,77 @@ export default function Settings() {
     );
     if (!ok) return;
     setDemoStatus('Loading…');
-    const count = await loadDemoData();
-    setDemoStatus(`Loaded ${count} sample transactions.`);
-    setTimeout(() => setDemoStatus(''), 3000);
+    try {
+      const count = await safeWrite(
+        () => loadDemoData(),
+        {
+          success: { title: `Loaded ${0} sample transactions` },
+          error: { title: 'Could not load demo data' },
+          silent: true,
+        },
+      );
+      setDemoStatus(`Loaded ${count} sample transactions.`);
+      toast({ type: 'success', title: `Loaded ${count} sample transactions` });
+      setTimeout(() => setDemoStatus(''), 3000);
+    } catch {
+      setDemoStatus('');
+    }
   }
 
   async function handleClearAll() {
     if (clearInput !== 'CLEAR') return;
-    await db.transaction('rw', db.transactions, db.categories, async () => {
-      await db.transactions.clear();
-      await db.categories.clear();
-    });
-    await seedCategoriesIfEmpty();
-    setConfirmClear(false);
-    setClearInput('');
+    try {
+      await safeWrite(
+        async () => {
+          await db.transaction('rw', db.transactions, db.categories, async () => {
+            await db.transactions.clear();
+            await db.categories.clear();
+          });
+          await seedCategoriesIfEmpty();
+        },
+        { success: { title: 'All data cleared' }, error: { title: 'Could not clear data' } },
+      );
+      setConfirmClear(false);
+      setClearInput('');
+    } catch { /* toast fired */ }
+  }
+
+  if (categories === undefined) {
+    return (
+      <div className="page">
+        <SettingsSkeleton />
+      </div>
+    );
   }
 
   return (
     <div className="page">
-      {business && <BusinessCard business={business} toast={toast} />}
-      {business?.multiAccountEnabled && <AccountsCard businessId={business.id} toast={toast} />}
-      {business && <PartiesCard businessId={business.id} toast={toast} />}
-      {business && <RecurringCard businessId={business.id} categories={categories} toast={toast} />}
-      {business && <BudgetsCard businessId={business.id} categories={categories} toast={toast} />}
+      {business && (
+        <Section title="Business">
+          <BusinessCard business={business} toast={toast} />
+        </Section>
+      )}
+      {business?.multiAccountEnabled && (
+        <Section title="Accounts">
+          <AccountsCard businessId={business.id} toast={toast} />
+        </Section>
+      )}
+      {business && (
+        <Section title="Clients & Vendors">
+          <PartiesCard businessId={business.id} toast={toast} />
+        </Section>
+      )}
+      {business && (
+        <Section title="Recurring transactions">
+          <RecurringCard businessId={business.id} categories={categories} toast={toast} />
+        </Section>
+      )}
+      {business && (
+        <Section title="Monthly budgets">
+          <BudgetsCard businessId={business.id} categories={categories} toast={toast} />
+        </Section>
+      )}
+      <Section title="Categories & preferences" defaultOpen>
       <div className="row-2">
         <div className="card">
           <div className="card-header">
@@ -266,7 +344,9 @@ export default function Settings() {
           </div>
         </div>
       </div>
+      </Section>
 
+      <Section title="Trash" defaultOpen={false}>
       <div className="card">
         <div className="card-header">
           <div className="card-title">
@@ -346,11 +426,27 @@ export default function Settings() {
           </div>
         )}
       </div>
+      </Section>
     </div>
   );
 }
 
+function Section({ title, children, defaultOpen = true }) {
+  return (
+    <details className="settings-section" open={defaultOpen}>
+      <summary className="settings-section-summary">
+        <Icon name="chevronDown" size={12} strokeWidth={2.4} />
+        <span>{title}</span>
+      </summary>
+      <div className="settings-section-body">
+        {children}
+      </div>
+    </details>
+  );
+}
+
 function BusinessCard({ business, toast }) {
+  const safeWrite = useSafeWrite();
   const [edit, setEdit] = useState(false);
   const [form, setForm] = useState(() => formFromBusiness(business));
 
@@ -374,9 +470,13 @@ function BusinessCard({ business, toast }) {
       toast({ type: 'error', title: 'GSTIN must be 15 characters' });
       return;
     }
-    await updateBusiness(patch);
-    toast({ type: 'success', title: 'Business updated' });
-    setEdit(false);
+    try {
+      await safeWrite(
+        () => updateBusiness(patch),
+        { success: { title: 'Business updated' }, error: { title: 'Could not update business' } },
+      );
+      setEdit(false);
+    } catch { /* toast fired */ }
   }
 
   return (
@@ -506,6 +606,7 @@ function formFromBusiness(b) {
 }
 
 function AccountsCard({ businessId, toast }) {
+  const safeWrite = useSafeWrite();
   const accounts = useAllAccounts(businessId) || [];
   const transactions = useLiveQuery(() => activeTxns().toArray(), [], []);
   const [newName, setNewName] = useState('');
@@ -522,9 +623,13 @@ function AccountsCard({ businessId, toast }) {
       toast({ type: 'error', title: 'An account with that name already exists.' });
       return;
     }
-    await createAccount(businessId, { name, kind: newKind, openingBalance: parseFloat(newOpening) || 0 });
-    setNewName(''); setNewKind('bank'); setNewOpening('');
-    toast({ type: 'success', title: `Added ${name}` });
+    try {
+      await safeWrite(
+        () => createAccount(businessId, { name, kind: newKind, openingBalance: parseFloat(newOpening) || 0 }),
+        { success: { title: `Added ${name}` }, error: { title: 'Could not add account' } },
+      );
+      setNewName(''); setNewKind('bank'); setNewOpening('');
+    } catch { /* toast fired */ }
   }
 
   function startEdit(a) {
@@ -535,13 +640,17 @@ function AccountsCard({ businessId, toast }) {
   async function saveEdit(id) {
     const name = sanitizeText(editForm.name);
     if (!name) return;
-    await updateAccount(id, {
-      name,
-      kind: editForm.kind,
-      openingBalance: parseFloat(editForm.openingBalance) || 0,
-    });
-    setEditingId(null);
-    toast({ type: 'success', title: 'Account updated' });
+    try {
+      await safeWrite(
+        () => updateAccount(id, {
+          name,
+          kind: editForm.kind,
+          openingBalance: parseFloat(editForm.openingBalance) || 0,
+        }),
+        { success: { title: 'Account updated' }, error: { title: 'Could not update account' } },
+      );
+      setEditingId(null);
+    } catch { /* toast fired */ }
   }
 
   async function handleArchive(a) {
@@ -551,8 +660,12 @@ function AccountsCard({ businessId, toast }) {
       return;
     }
     if (!window.confirm(`Archive "${a.name}"? Existing transactions keep their reference; you can restore it later.`)) return;
-    await archiveAccount(a.id);
-    toast({ type: 'info', title: 'Account archived' });
+    try {
+      await safeWrite(
+        () => archiveAccount(a.id),
+        { success: { title: 'Account archived' }, error: { title: 'Could not archive account' } },
+      );
+    } catch { /* toast fired */ }
   }
 
   return (
@@ -653,6 +766,7 @@ function AccountsCard({ businessId, toast }) {
 }
 
 function PartiesCard({ businessId, toast }) {
+  const safeWrite = useSafeWrite();
   const parties = useAllParties(businessId) || [];
   const [showArchived, setShowArchived] = useState(false);
   const [editingId, setEditingId] = useState('new');
@@ -691,20 +805,30 @@ function PartiesCard({ businessId, toast }) {
       email: sanitizeText(form.email) || null,
       phone: sanitizeText(form.phone) || null,
     };
-    if (editingId === 'new') {
-      await createParty(businessId, patch);
-      toast({ type: 'success', title: `Added ${name}` });
-    } else {
-      await updateParty(editingId, patch);
-      toast({ type: 'success', title: `Updated ${name}` });
-    }
-    startNew();
+    try {
+      if (editingId === 'new') {
+        await safeWrite(
+          () => createParty(businessId, patch),
+          { success: { title: `Added ${name}` }, error: { title: 'Could not add party' } },
+        );
+      } else {
+        await safeWrite(
+          () => updateParty(editingId, patch),
+          { success: { title: `Updated ${name}` }, error: { title: 'Could not update party' } },
+        );
+      }
+      startNew();
+    } catch { /* toast fired */ }
   }
 
   async function handleArchive(p) {
     if (!window.confirm(`Archive "${p.name}"? Existing transactions keep their reference; restore anytime.`)) return;
-    await archiveParty(p.id);
-    toast({ type: 'info', title: 'Archived' });
+    try {
+      await safeWrite(
+        () => archiveParty(p.id),
+        { success: { title: 'Archived' }, error: { title: 'Could not archive party' } },
+      );
+    } catch { /* toast fired */ }
   }
 
   const visible = showArchived ? parties : parties.filter((p) => !p.archived);
@@ -851,6 +975,7 @@ function emptyPartyForm() {
 /* ---------------- Recurring rules card ---------------- */
 
 function RecurringCard({ businessId, categories, toast }) {
+  const safeWrite = useSafeWrite();
   const rules = useRecurringRules(businessId) || [];
   const [editingId, setEditingId] = useState('new');
   const [form, setForm] = useState(emptyRecurringForm(categories));
@@ -896,22 +1021,30 @@ function RecurringCard({ businessId, categories, toast }) {
       mode: form.mode,
     };
 
-    if (editingId === 'new') {
-      await createRecurringRule(businessId, { name, template, cadence });
-      toast({ type: 'success', title: `Added ${name}` });
-    } else {
-      await updateRecurringRule(editingId, {
-        name, template, cadence, nextRunAt: form.nextRunAt,
-      });
-      toast({ type: 'success', title: `Updated ${name}` });
-    }
-    startNew();
+    try {
+      if (editingId === 'new') {
+        await safeWrite(
+          () => createRecurringRule(businessId, { name, template, cadence }),
+          { success: { title: `Added ${name}` }, error: { title: 'Could not add recurring rule' } },
+        );
+      } else {
+        await safeWrite(
+          () => updateRecurringRule(editingId, { name, template, cadence, nextRunAt: form.nextRunAt }),
+          { success: { title: `Updated ${name}` }, error: { title: 'Could not update rule' } },
+        );
+      }
+      startNew();
+    } catch { /* toast fired */ }
   }
 
   async function handleDelete(r) {
     if (!window.confirm(`Delete recurring "${r.name}"? Past entries it created stay in your ledger.`)) return;
-    await deleteRecurringRule(r.id);
-    toast({ type: 'info', title: 'Deleted' });
+    try {
+      await safeWrite(
+        () => deleteRecurringRule(r.id),
+        { success: { title: 'Deleted' }, error: { title: 'Could not delete rule' } },
+      );
+    } catch { /* toast fired */ }
   }
 
   const cats = (form.type === 'income' ? categories.income : categories.expense) || [];
@@ -1107,6 +1240,7 @@ function emptyRecurringForm(categories) {
 /* ---------------- Budgets card ---------------- */
 
 function BudgetsCard({ businessId, categories, toast }) {
+  const safeWrite = useSafeWrite();
   const budgets = useBudgets(businessId) || [];
   const transactions = useLiveQuery(() => activeTxns().toArray(), [], []);
   const [newCategory, setNewCategory] = useState('');
@@ -1121,21 +1255,36 @@ function BudgetsCard({ businessId, categories, toast }) {
     if (!newCategory) { toast({ type: 'error', title: 'Pick a category' }); return; }
     const amt = parseFloat(newAmount);
     if (!amt || amt <= 0) { toast({ type: 'error', title: 'Amount must be > 0' }); return; }
-    await setBudget(businessId, newCategory, amt);
-    setNewCategory('');
-    setNewAmount('');
-    toast({ type: 'success', title: `Budget set for ${newCategory}` });
+    try {
+      await safeWrite(
+        () => setBudget(businessId, newCategory, amt),
+        { success: { title: `Budget set for ${newCategory}` }, error: { title: 'Could not set budget' } },
+      );
+      setNewCategory('');
+      setNewAmount('');
+    } catch { /* toast fired */ }
   }
 
   async function updateAmount(b, value) {
     const amt = parseFloat(value);
     if (!amt || amt <= 0) return;
-    await setBudget(businessId, b.categoryName, amt);
+    // Inline blur edit — toast only on failure, silent on success to avoid noise.
+    try {
+      await safeWrite(
+        () => setBudget(businessId, b.categoryName, amt),
+        { error: { title: `Could not update ${b.categoryName} budget` } },
+      );
+    } catch { /* toast fired */ }
   }
 
   async function remove(b) {
     if (!window.confirm(`Remove budget for "${b.categoryName}"?`)) return;
-    await deleteBudget(b.id);
+    try {
+      await safeWrite(
+        () => deleteBudget(b.id),
+        { success: { title: `Removed ${b.categoryName} budget` }, error: { title: 'Could not remove budget' } },
+      );
+    } catch { /* toast fired */ }
   }
 
   return (
@@ -1224,4 +1373,37 @@ function budgetStatusInline(b, transactions) {
     .reduce((s, t) => s + t.amount, 0);
   const amount = Number(b.amount) || 0;
   return { spent, amount, pct: amount > 0 ? spent / amount : 0 };
+}
+
+/* ---------------- Cold-load skeleton ---------------- */
+
+function SettingsSkeleton() {
+  return (
+    <>
+      <div className="card">
+        <div className="card-header"><Skeleton width={180} height={16} /></div>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: 18 }}>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <div key={i}>
+              <Skeleton width={70} height={11} />
+              <Skeleton width="80%" height={16} style={{ marginTop: 6 }} />
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="card">
+        <div className="card-header"><Skeleton width={160} height={16} /></div>
+        <div style={{ display: 'flex', gap: 8, marginBottom: 16, flexWrap: 'wrap' }}>
+          <Skeleton width={200} height={36} radius={10} />
+          <Skeleton width={140} height={36} radius={10} />
+          <Skeleton width={100} height={36} radius={10} />
+        </div>
+        <table className="txn-table"><tbody><SkeletonRows rows={4} cols={5} /></tbody></table>
+      </div>
+      <div className="card">
+        <div className="card-header"><Skeleton width={200} height={16} /></div>
+        <table className="txn-table"><tbody><SkeletonRows rows={3} cols={5} /></tbody></table>
+      </div>
+    </>
+  );
 }

@@ -22,7 +22,7 @@ import { Skeleton, SkeletonMetricCards, SkeletonChartPanel, SkeletonRows } from 
 import { computeAlerts } from '../lib/alerts.js';
 import { useBusiness } from '../hooks/useBusiness.js';
 import { useAccounts } from '../hooks/useAccounts.js';
-import { useDueRecurring } from '../hooks/useRecurring.js';
+import { useDueRecurring, useRecurringRules } from '../hooks/useRecurring.js';
 import { useBudgets } from '../hooks/useBudgets.js';
 import { CategorySwatch } from '../components/TransactionsTable.jsx';
 
@@ -30,8 +30,11 @@ export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
   const business = useBusiness();
   const accounts = useAccounts(business?.id) || [];
   const dueRecurring = useDueRecurring(business?.id) || [];
+  const allRecurring = useRecurringRules(business?.id) || [];
   const budgets = useBudgets(business?.id) || [];
-  const showBalances = !!business?.multiAccountEnabled && accounts.length > 1;
+  // Only mount AccountBalances when multi-account is opted in. Its own
+  // empty state handles the "you've enabled it but only have one account" case.
+  const showBalances = !!business?.multiAccountEnabled;
   // Drop the default fallback so we can distinguish "loading" (undefined)
   // from "empty" ([]) and show the right UI for each.
   const transactions = useLiveQuery(
@@ -127,10 +130,12 @@ export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
   return (
     <div className="page">
       <QuickAdd onNeedsModal={onPrefillAdd} />
-      <RecurringDueWidget rules={dueRecurring} />
+      {/* Alerts before recurring: critical signals (budget exceeded, monthly loss)
+          outrank the soft-amber "N due" pill for screen real estate. */}
       <AlertStrip alerts={alerts} />
+      <RecurringDueWidget rules={dueRecurring} totalCount={allRecurring.length} />
       {showBalances && <AccountBalances accounts={accounts} transactions={transactions} />}
-      {budgets.length > 0 && <BudgetsWidget budgets={budgets} transactions={transactions} />}
+      <BudgetsWidget budgets={budgets} transactions={transactions} />
       <div className="metrics-row">
         <MetricCard kind="balance" title="Account Balance" value={balance} prevValue={prevBalance}
           sparkData={balSeries} sparkColor="#14b87b" accent="#14b87b" badge="All accounts" />

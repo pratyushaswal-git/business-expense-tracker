@@ -2,15 +2,29 @@ import { Icon } from '../lib/icons.jsx';
 import { fmtINR } from '../lib/format.js';
 import { ACCOUNT_KINDS } from '../db/db.js';
 import { accountBalance } from '../hooks/useAccounts.js';
+import EmptyHint from './EmptyHint.jsx';
 
 /**
  * Compact per-account balance grid for the Dashboard.
- * Only useful when the user has more than one account; parent decides when to render.
+ *
+ * Parent decides whether to mount us (gated on multiAccountEnabled). When
+ * mounted with fewer than 2 active accounts, we surface a small CTA so
+ * first-run users know how to add more.
  */
 export default function AccountBalances({ accounts, transactions }) {
-  if (!accounts || accounts.length === 0) return null;
-  const live = accounts.filter((a) => !a.archived);
-  if (live.length === 0) return null;
+  const live = (accounts || []).filter((a) => !a.archived);
+  if (live.length < 2) {
+    return (
+      <EmptyHint
+        id="account-balances"
+        icon="wallet"
+        title="Track multiple accounts"
+        message="Add a second bank or cash account in Settings to see live balances here."
+        to="/settings"
+        action="Add an account"
+      />
+    );
+  }
 
   return (
     <div className="card">

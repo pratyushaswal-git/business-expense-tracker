@@ -16,15 +16,21 @@ import EmptyState from '../components/EmptyState.jsx';
 import QuickAdd from '../components/QuickAdd.jsx';
 import AlertStrip from '../components/AlertStrip.jsx';
 import AccountBalances from '../components/AccountBalances.jsx';
+import RecurringDueWidget from '../components/RecurringDueWidget.jsx';
+import BudgetsWidget from '../components/BudgetsWidget.jsx';
 import { Skeleton, SkeletonMetricCards, SkeletonChartPanel, SkeletonRows } from '../components/Skeleton.jsx';
 import { computeAlerts } from '../lib/alerts.js';
 import { useBusiness } from '../hooks/useBusiness.js';
 import { useAccounts } from '../hooks/useAccounts.js';
+import { useDueRecurring } from '../hooks/useRecurring.js';
+import { useBudgets } from '../hooks/useBudgets.js';
 import { CategorySwatch } from '../components/TransactionsTable.jsx';
 
 export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
   const business = useBusiness();
   const accounts = useAccounts(business?.id) || [];
+  const dueRecurring = useDueRecurring(business?.id) || [];
+  const budgets = useBudgets(business?.id) || [];
   const showBalances = !!business?.multiAccountEnabled && accounts.length > 1;
   // Drop the default fallback so we can distinguish "loading" (undefined)
   // from "empty" ([]) and show the right UI for each.
@@ -81,8 +87,8 @@ export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
   }, [transactions, search]);
 
   const alerts = useMemo(
-    () => (transactions ? computeAlerts(transactions) : []),
-    [transactions],
+    () => (transactions ? computeAlerts(transactions, { budgets }) : []),
+    [transactions, budgets],
   );
 
   if (transactions === undefined) {
@@ -121,8 +127,10 @@ export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
   return (
     <div className="page">
       <QuickAdd onNeedsModal={onPrefillAdd} />
+      <RecurringDueWidget rules={dueRecurring} />
       <AlertStrip alerts={alerts} />
       {showBalances && <AccountBalances accounts={accounts} transactions={transactions} />}
+      {budgets.length > 0 && <BudgetsWidget budgets={budgets} transactions={transactions} />}
       <div className="metrics-row">
         <MetricCard kind="balance" title="Account Balance" value={balance} prevValue={prevBalance}
           sparkData={balSeries} sparkColor="#14b87b" accent="#14b87b" badge="All accounts" />

@@ -101,6 +101,19 @@ db.version(6).stores({
   parties: '++id, businessId, kind',
 });
 
+// v7 — add `recurring_rules` (subscriptions, rent, salaries) and `budgets`
+// (per-category monthly caps) tables. Both are scoped to a business. No
+// upgrade hook needed — both are new tables, no existing rows to migrate.
+db.version(7).stores({
+  transactions: '++id, date, type, category, amount, userId, mode, deletedAt, accountId, partyId',
+  categories: '++id, name, type, userId',
+  businesses: '++id, userId',
+  accounts: '++id, businessId',
+  parties: '++id, businessId, kind',
+  recurring_rules: '++id, businessId, active, nextRunAt',
+  budgets: '++id, businessId, categoryName',
+});
+
 export const LOCAL_USER_ID = 'local';
 
 export const MODES = ['UPI', 'Card', 'Bank', 'Cash'];

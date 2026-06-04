@@ -17,10 +17,13 @@ import { usePalette } from '../hooks/usePalette.jsx';
 import { useBusiness, updateBusiness } from '../hooks/useBusiness.js';
 import { useAllAccounts, useAccounts, createAccount, updateAccount, archiveAccount, restoreAccount } from '../hooks/useAccounts.js';
 import { useAllParties, createParty, updateParty, archiveParty, restoreParty } from '../hooks/useParties.js';
-import { ACCOUNT_KINDS } from '../db/db.js';
+import { useRecurringRules, createRecurringRule, updateRecurringRule, deleteRecurringRule, setRecurringActive } from '../hooks/useRecurring.js';
+import { useBudgets, setBudget, deleteBudget } from '../hooks/useBudgets.js';
+import { ACCOUNT_KINDS, MODES } from '../db/db.js';
 import { activeTransactions as activeTxns } from '../db/db.js';
 import { accountBalance } from '../hooks/useAccounts.js';
 import { isLikelyGstin } from '../lib/gst.js';
+import { CADENCE_KINDS, WEEKDAYS, MONTHS, describeCadence, todayIso } from '../lib/rrule.js';
 import { PERSONAS, personaLabel } from '../lib/personas.js';
 import { INDIAN_STATES, stateByCode } from '../lib/states.js';
 import { useToast } from '../components/Toast.jsx';
@@ -119,6 +122,8 @@ export default function Settings() {
       {business && <BusinessCard business={business} toast={toast} />}
       {business?.multiAccountEnabled && <AccountsCard businessId={business.id} toast={toast} />}
       {business && <PartiesCard businessId={business.id} toast={toast} />}
+      {business && <RecurringCard businessId={business.id} categories={categories} toast={toast} />}
+      {business && <BudgetsCard businessId={business.id} categories={categories} toast={toast} />}
       <div className="row-2">
         <div className="card">
           <div className="card-header">
@@ -841,4 +846,382 @@ function PartyList({ title, rows, onEdit, onArchive, onRestore }) {
 
 function emptyPartyForm() {
   return { kind: 'client', name: '', gstin: '', stateCode: '', email: '', phone: '' };
+}
+
+/* ---------------- Recurring rules card ---------------- */
+
+function RecurringCard({ businessId, categories, toast }) {
+  const rules = useRecurringRules(businessId) || [];
+  const [editingId, setEditingId] = useState('new');
+  const [form, setForm] = useState(emptyRecurringForm(categories));
+
+  function startNew() {
+    setForm(emptyRecurringForm(categories));
+    setEditingId('new');
+  }
+
+  function startEdit(r) {
+    setForm({
+      name: r.name,
+      type: r.template?.type || 'expense',
+      amount: r.template?.amount ?? '',
+      category: r.template?.category || '',
+      note: r.template?.note || '',
+      mode: r.template?.mode || 'UPI',
+      cadenceKind: r.cadence?.kind || 'monthly',
+      dayOfMonth: r.cadence?.dayOfMonth ?? 1,
+      dayOfWeek: r.cadence?.dayOfWeek ?? 1,
+      interval: r.cadence?.interval ?? 1,
+      monthOfYear: r.cadence?.monthOfYear ?? 0,
+      intervalDays: r.cadence?.intervalDays ?? 30,
+      nextRunAt: r.nextRunAt || todayIso(),
+    });
+    setEditingId(r.id);
+  }
+
+  async function save(e) {
+    e?.preventDefault();
+    const name = sanitizeText(form.name);
+    if (!name) { toast({ type: 'error', title: 'Name is required' }); return; }
+    const amt = parseFloat(form.amount);
+    if (!amt || amt <= 0) { toast({ type: 'error', title: 'Amount must be > 0' }); return; }
+    if (!form.category) { toast({ type: 'error', title: 'Pick a category' }); return; }
+
+    const cadence = buildCadence(form);
+    const template = {
+      type: form.type,
+      amount: amt,
+      category: form.category,
+      note: sanitizeText(form.note),
+      mode: form.mode,
+    };
+
+    if (editingId === 'new') {
+      await createRecurringRule(businessId, { name, template, cadence });
+      toast({ type: 'success', title: `Added ${name}` });
+    } else {
+      await updateRecurringRule(editingId, {
+        name, template, cadence, nextRunAt: form.nextRunAt,
+      });
+      toast({ type: 'success', title: `Updated ${name}` });
+    }
+    startNew();
+  }
+
+  async function handleDelete(r) {
+    if (!window.confirm(`Delete recurring "${r.name}"? Past entries it created stay in your ledger.`)) return;
+    await deleteRecurringRule(r.id);
+    toast({ type: 'info', title: 'Deleted' });
+  }
+
+  const cats = (form.type === 'income' ? categories.income : categories.expense) || [];
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div className="card-title">
+          <div className="card-title-icon" style={{ background: 'var(--brand-soft)', color: 'var(--brand)' }}>
+            <Icon name="clock" size={16} />
+          </div>
+          Recurring transactions
+        </div>
+      </div>
+
+      <form onSubmit={save} style={{ display: 'grid', gap: 10, marginBottom: 16, padding: 14, borderRadius: 12, background: 'var(--hover-bg)' }}>
+        <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--text-secondary)', textTransform: 'uppercase', letterSpacing: '.06em' }}>
+          {editingId === 'new' ? 'Add new' : 'Edit'}
+        </div>
+        <div className="modal-grid-2">
+          <div>
+            <label className="field-label">Name</label>
+            <input className="input" value={form.name} maxLength={60}
+              onChange={(e) => setForm({ ...form, name: e.target.value })}
+              placeholder="e.g. Office rent, Notion subscription" />
+          </div>
+          <div>
+            <label className="field-label">Type</label>
+            <div className="type-toggle">
+              <button type="button" className={form.type === 'expense' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'expense', category: (categories.expense?.[0]?.name) || '' })}>Expense</button>
+              <button type="button" className={form.type === 'income' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'income', category: (categories.income?.[0]?.name) || '' })}>Income</button>
+            </div>
+          </div>
+        </div>
+        <div className="modal-grid-2">
+          <div>
+            <label className="field-label">Amount (INR)</label>
+            <input className="input" type="number" inputMode="decimal" value={form.amount}
+              onChange={(e) => setForm({ ...form, amount: e.target.value })} placeholder="0.00" />
+          </div>
+          <div>
+            <label className="field-label">Category</label>
+            <select className="input" value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value })}>
+              {cats.length === 0 && <option value="">No categories</option>}
+              {cats.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+            </select>
+          </div>
+        </div>
+        <div className="modal-grid-2">
+          <div>
+            <label className="field-label">Payment mode</label>
+            <select className="input" value={form.mode} onChange={(e) => setForm({ ...form, mode: e.target.value })}>
+              {MODES.map((m) => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </div>
+          <div>
+            <label className="field-label">Note</label>
+            <input className="input" value={form.note} maxLength={120}
+              onChange={(e) => setForm({ ...form, note: e.target.value })} placeholder="Optional" />
+          </div>
+        </div>
+        <div>
+          <label className="field-label">Cadence</label>
+          <div className="modal-grid-2">
+            <select className="input" value={form.cadenceKind}
+              onChange={(e) => setForm({ ...form, cadenceKind: e.target.value })}>
+              {CADENCE_KINDS.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
+            </select>
+            <CadenceDetail form={form} setForm={setForm} />
+          </div>
+          <div className="hint">{describeCadence(buildCadence(form))}</div>
+        </div>
+        {editingId !== 'new' && (
+          <div>
+            <label className="field-label">Next run date</label>
+            <input className="input" type="date" value={form.nextRunAt || ''}
+              onChange={(e) => setForm({ ...form, nextRunAt: e.target.value })} />
+          </div>
+        )}
+        <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end' }}>
+          {editingId !== 'new' && (
+            <button type="button" className="btn btn-ghost" onClick={startNew}>Cancel</button>
+          )}
+          <button type="submit" className="btn btn-primary">
+            <Icon name={editingId === 'new' ? 'plus' : 'check'} size={14} strokeWidth={2.4} />
+            {editingId === 'new' ? 'Add rule' : 'Save'}
+          </button>
+        </div>
+      </form>
+
+      {rules.length === 0 ? (
+        <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>No recurring rules yet.</div>
+      ) : (
+        <div style={{ display: 'grid', gap: 6 }}>
+          {rules.map((r) => (
+            <div key={r.id} className={`party-row${r.active ? '' : ' archived'}`}>
+              <div className="party-meta">
+                <div className="party-name">
+                  {r.name}
+                  <span className={`chip ${r.template?.type === 'income' ? 'success' : ''}`} style={{ marginLeft: 8 }}>
+                    {r.template?.type === 'income' ? '+ ' : ''}{fmtINR(r.template?.amount || 0)}
+                  </span>
+                </div>
+                <div className="party-sub" style={{ fontFamily: 'inherit' }}>
+                  {r.template?.category} · {describeCadence(r.cadence)} · Next {fmtDate(r.nextRunAt)}
+                </div>
+              </div>
+              <div className="card-actions" style={{ marginLeft: 'auto' }}>
+                <button className="dot-btn" title={r.active ? 'Pause' : 'Resume'}
+                  onClick={() => setRecurringActive(r.id, !r.active)}>
+                  <Icon name={r.active ? 'x' : 'check'} size={14} />
+                </button>
+                <button className="dot-btn" title="Edit" onClick={() => startEdit(r)}>
+                  <Icon name="edit" size={14} />
+                </button>
+                <button className="dot-btn" title="Delete" onClick={() => handleDelete(r)}>
+                  <Icon name="trash" size={14} />
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function CadenceDetail({ form, setForm }) {
+  if (form.cadenceKind === 'monthly') {
+    return (
+      <input className="input" type="number" min="1" max="28" value={form.dayOfMonth}
+        onChange={(e) => setForm({ ...form, dayOfMonth: parseInt(e.target.value, 10) || 1 })}
+        placeholder="Day of month (1–28)" />
+    );
+  }
+  if (form.cadenceKind === 'weekly') {
+    return (
+      <select className="input" value={form.dayOfWeek}
+        onChange={(e) => setForm({ ...form, dayOfWeek: parseInt(e.target.value, 10) })}>
+        {WEEKDAYS.map((d) => <option key={d.key} value={d.key}>{d.label}</option>)}
+      </select>
+    );
+  }
+  if (form.cadenceKind === 'yearly') {
+    return (
+      <div style={{ display: 'flex', gap: 6 }}>
+        <select className="input" value={form.monthOfYear}
+          onChange={(e) => setForm({ ...form, monthOfYear: parseInt(e.target.value, 10) })}>
+          {MONTHS.map((m, i) => <option key={m} value={i}>{m}</option>)}
+        </select>
+        <input className="input" type="number" min="1" max="28" value={form.dayOfMonth}
+          onChange={(e) => setForm({ ...form, dayOfMonth: parseInt(e.target.value, 10) || 1 })}
+          placeholder="Day" style={{ width: 80 }} />
+      </div>
+    );
+  }
+  // custom
+  return (
+    <input className="input" type="number" min="1" value={form.intervalDays}
+      onChange={(e) => setForm({ ...form, intervalDays: parseInt(e.target.value, 10) || 30 })}
+      placeholder="Every N days" />
+  );
+}
+
+function buildCadence(form) {
+  switch (form.cadenceKind) {
+    case 'monthly': return { kind: 'monthly', dayOfMonth: form.dayOfMonth };
+    case 'weekly':  return { kind: 'weekly',  dayOfWeek: form.dayOfWeek, interval: form.interval || 1 };
+    case 'yearly':  return { kind: 'yearly',  monthOfYear: form.monthOfYear, dayOfMonth: form.dayOfMonth };
+    case 'custom':  return { kind: 'custom',  intervalDays: form.intervalDays };
+    default: return { kind: 'monthly', dayOfMonth: 1 };
+  }
+}
+
+function emptyRecurringForm(categories) {
+  return {
+    name: '',
+    type: 'expense',
+    amount: '',
+    category: categories?.expense?.[0]?.name || '',
+    note: '',
+    mode: 'UPI',
+    cadenceKind: 'monthly',
+    dayOfMonth: 1,
+    dayOfWeek: 1,
+    interval: 1,
+    monthOfYear: 0,
+    intervalDays: 30,
+    nextRunAt: '',
+  };
+}
+
+/* ---------------- Budgets card ---------------- */
+
+function BudgetsCard({ businessId, categories, toast }) {
+  const budgets = useBudgets(businessId) || [];
+  const transactions = useLiveQuery(() => activeTxns().toArray(), [], []);
+  const [newCategory, setNewCategory] = useState('');
+  const [newAmount, setNewAmount] = useState('');
+
+  const expenseCats = (categories.expense || []).map((c) => c.name);
+  const budgetedSet = new Set(budgets.map((b) => b.categoryName));
+  const availableCats = expenseCats.filter((n) => !budgetedSet.has(n));
+
+  async function add(e) {
+    e.preventDefault();
+    if (!newCategory) { toast({ type: 'error', title: 'Pick a category' }); return; }
+    const amt = parseFloat(newAmount);
+    if (!amt || amt <= 0) { toast({ type: 'error', title: 'Amount must be > 0' }); return; }
+    await setBudget(businessId, newCategory, amt);
+    setNewCategory('');
+    setNewAmount('');
+    toast({ type: 'success', title: `Budget set for ${newCategory}` });
+  }
+
+  async function updateAmount(b, value) {
+    const amt = parseFloat(value);
+    if (!amt || amt <= 0) return;
+    await setBudget(businessId, b.categoryName, amt);
+  }
+
+  async function remove(b) {
+    if (!window.confirm(`Remove budget for "${b.categoryName}"?`)) return;
+    await deleteBudget(b.id);
+  }
+
+  return (
+    <div className="card">
+      <div className="card-header">
+        <div className="card-title">
+          <div className="card-title-icon" style={{ background: 'var(--warning-soft)', color: 'var(--warning)' }}>
+            <Icon name="target" size={16} />
+          </div>
+          Monthly budgets
+        </div>
+      </div>
+
+      <form onSubmit={add} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginBottom: 16 }}>
+        <select
+          className="input"
+          style={{ flex: '1 1 180px' }}
+          value={newCategory}
+          onChange={(e) => setNewCategory(e.target.value)}
+        >
+          <option value="">Pick a category…</option>
+          {availableCats.map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
+        <input
+          className="input"
+          style={{ width: 160 }}
+          type="number"
+          step="1"
+          placeholder="Monthly cap ₹"
+          value={newAmount}
+          onChange={(e) => setNewAmount(e.target.value)}
+        />
+        <button className="btn btn-primary" type="submit" disabled={availableCats.length === 0}>
+          <Icon name="plus" size={14} strokeWidth={2.4} /> Add budget
+        </button>
+      </form>
+
+      {budgets.length === 0 ? (
+        <div style={{ color: 'var(--text-muted)', fontSize: 13 }}>
+          No budgets set. Add one above — the dashboard will track this month's spend against it.
+        </div>
+      ) : (
+        <div style={{ display: 'grid', gap: 8 }}>
+          {budgets.map((b) => {
+            const status = transactions
+              ? budgetStatusInline(b, transactions)
+              : { spent: 0, pct: 0 };
+            const tone = status.pct >= 1 ? 'over' : status.pct >= 0.8 ? 'warn' : 'ok';
+            return (
+              <div key={b.id} className="party-row">
+                <div className="party-meta">
+                  <div className="party-name">
+                    {b.categoryName}
+                    <span className={`chip${tone === 'over' ? ' danger' : tone === 'warn' ? '' : ' success'}`}
+                      style={{ marginLeft: 8 }}>
+                      {Math.round(status.pct * 100)}%
+                    </span>
+                  </div>
+                  <div className="party-sub" style={{ fontFamily: 'inherit' }}>
+                    {fmtINR(status.spent)} spent this month
+                  </div>
+                </div>
+                <input
+                  className="input"
+                  type="number"
+                  defaultValue={b.amount}
+                  onBlur={(e) => updateAmount(b, e.target.value)}
+                  style={{ width: 130 }}
+                />
+                <button className="dot-btn" title="Remove" onClick={() => remove(b)}>
+                  <Icon name="trash" size={14} />
+                </button>
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function budgetStatusInline(b, transactions) {
+  const monthKey = new Date().toISOString().slice(0, 7);
+  const spent = transactions
+    .filter((t) => t.type === 'expense' && t.category === b.categoryName && t.date.startsWith(monthKey))
+    .reduce((s, t) => s + t.amount, 0);
+  const amount = Number(b.amount) || 0;
+  return { spent, amount, pct: amount > 0 ? spent / amount : 0 };
 }

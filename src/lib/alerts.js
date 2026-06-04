@@ -1,5 +1,6 @@
 import { totals, currentMonthKey, previousMonthKey } from './period.js';
 import { fmtINR } from './format.js';
+import { budgetStatus } from '../hooks/useBudgets.js';
 
 /**
  * Build a list of dashboard alerts from the active transactions.
@@ -8,8 +9,10 @@ import { fmtINR } from './format.js';
  * Alert shape: { id, tone, icon, title, message }
  *   tone: 'info' | 'success' | 'warning' | 'danger'
  *   id   : stable, includes month so dismissal carries across days but not months
+ *
+ * `budgets` is optional — when provided, we add at-risk / over-budget alerts.
  */
-export function computeAlerts(transactions, now = new Date()) {
+export function computeAlerts(transactions, { budgets = [], now = new Date() } = {}) {
   if (!transactions || transactions.length === 0) return [];
   const alerts = [];
   const thisMonth = currentMonthKey();
@@ -93,6 +96,32 @@ export function computeAlerts(transactions, now = new Date()) {
       title: `${top.cat} spending up ${pct}%`,
       message: `${fmtINR(top.val)} so far this month vs ${fmtINR(top.prevVal)} all of last month.`,
     });
+  }
+
+  // 6. Budget alerts — over (≥100%) is danger, near-limit (≥80%) is warning.
+  // De-duped against the category-overspend alert above so we don't double-fire.
+  const alreadyAlertedCat = top?.cat;
+  for (const b of budgets) {
+    if (b.categoryName === alreadyAlertedCat) continue;
+    const { spent, amount, pct } = budgetStatus(b, transactions, thisMonth);
+    if (amount <= 0) continue;
+    if (pct >= 1) {
+      alerts.push({
+        id: `budget-over-${thisMonth}-${b.categoryName}`,
+        tone: 'danger',
+        icon: 'alert',
+        title: `${b.categoryName} is over budget`,
+        message: `${fmtINR(spent)} spent against a ${fmtINR(amount)} cap (${Math.round(pct * 100)}%).`,
+      });
+    } else if (pct >= 0.8) {
+      alerts.push({
+        id: `budget-near-${thisMonth}-${b.categoryName}`,
+        tone: 'warning',
+        icon: 'target',
+        title: `${b.categoryName} near monthly budget`,
+        message: `${fmtINR(spent)} of ${fmtINR(amount)} used (${Math.round(pct * 100)}%).`,
+      });
+    }
   }
 
   return alerts;

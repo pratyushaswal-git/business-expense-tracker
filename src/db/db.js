@@ -2,6 +2,13 @@ import Dexie from 'dexie';
 
 export const db = new Dexie('expense-tracker');
 
+// Expose the Dexie instance on `window.db` in dev so test scripts /
+// the browser console can inspect counts and run ad-hoc queries.
+// Tree-shaken out of the production bundle by Vite (import.meta.env.DEV === false).
+if (import.meta.env.DEV && typeof window !== 'undefined') {
+  window.db = db;
+}
+
 db.version(1).stores({
   transactions: '++id, date, type, category, amount, userId',
   categories: '++id, name, type, userId',

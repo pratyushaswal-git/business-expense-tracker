@@ -2138,3 +2138,13 @@ svg { display: block; }
   .pagination { gap: 2px; }
   .page-info { margin-right: 0; flex: 1 1 100%; }
 }
+
+/* ---------- 375px overrides that need to win over earlier 560px rules ----------
+   Appended last on purpose: a `.card { padding }` rule lives inside the 560px
+   block above, and at <=380px both blocks match. Source order is the tiebreaker
+   when specificity is equal, so we restate the conflicting 380px values here. */
+@media (max-width: 380px) {
+  .card { padding: 14px 16px; }
+  .card-header { margin-bottom: 12px; flex-wrap: wrap; gap: 8px; }
+  .card-actions { margin-left: 0; flex-wrap: wrap; }
+}

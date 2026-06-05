@@ -111,9 +111,12 @@ export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
   }
 
   if (transactions.length === 0) {
+    // First run: hero welcome card + QuickAdd above + first-run feature hints below
+    // so users discover Recurring / Budgets / Multi-account from day one.
     return (
       <div className="page">
-        <div className="card" style={{ minHeight: 480, display: 'grid', placeItems: 'center' }}>
+        <QuickAdd onNeedsModal={onPrefillAdd} />
+        <div className="card" style={{ minHeight: 340, display: 'grid', placeItems: 'center' }}>
           <EmptyState
             icon="wallet"
             title="Welcome to Ledgerly"
@@ -121,6 +124,9 @@ export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
             action={<button className="btn btn-primary" onClick={onAddExpense}><Icon name="plus" size={14} strokeWidth={2.4} /> Add transaction</button>}
           />
         </div>
+        <RecurringDueWidget rules={dueRecurring} totalCount={allRecurring.length} />
+        {showBalances && <AccountBalances accounts={accounts} transactions={transactions} />}
+        <BudgetsWidget budgets={budgets} transactions={transactions} />
       </div>
     );
   }

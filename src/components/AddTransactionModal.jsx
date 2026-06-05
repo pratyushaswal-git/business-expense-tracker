@@ -172,8 +172,8 @@ export default function AddTransactionModal({ open, onClose, initial }) {
         </button>
       </div>
       <div className="type-toggle" style={{ marginBottom: 16 }}>
-        <button type="button" className={type === 'expense' ? 'active' : ''} onClick={() => setType('expense')}>Expense</button>
-        <button type="button" className={type === 'income' ? 'active' : ''} onClick={() => setType('income')}>Income</button>
+        <button type="button" data-tone="expense" className={type === 'expense' ? 'active' : ''} onClick={() => setType('expense')}>Expense</button>
+        <button type="button" data-tone="income" className={type === 'income' ? 'active' : ''} onClick={() => setType('income')}>Income</button>
       </div>
       <form onSubmit={submit} style={{ display: 'grid', gap: 14 }}>
         <div>

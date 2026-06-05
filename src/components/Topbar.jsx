@@ -23,7 +23,7 @@ function useClock() {
 export default function Topbar({ onMenu, onAddExpense, onOpenPalette, search, setSearch }) {
   const now = useClock();
   const { pathname } = useLocation();
-  const title = TITLES[pathname] || { h: 'Ledgerly', sub: '' };
+  const title = TITLES[pathname] || { h: 'Business Expense Manager', sub: '' };
   const timeStr = now.toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: true });
   const dateStr = `${now.getDate()} ${MON[now.getMonth()]} ${now.getFullYear()}`;
 

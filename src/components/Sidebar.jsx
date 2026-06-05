@@ -16,8 +16,8 @@ export default function Sidebar({ open, onClose }) {
       {open && <div className="scrim" onClick={onClose} />}
       <aside className={`sidebar ${open ? 'open' : ''}`}>
         <div className="sidebar-logo">
-          <div className="mark">L</div>
-          <div className="name">Ledgerly</div>
+          <div className="mark">₹</div>
+          <div className="name">Expense Manager</div>
         </div>
         {GROUPS.map((g) => (
           <div key={g} className="sidebar-section">

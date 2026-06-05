@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 
 const ThemeContext = createContext({ theme: 'light', setTheme: () => {} });
-const STORAGE_KEY = 'ledgerly-theme';
+const STORAGE_KEY = 'bem-theme';
 
 export function ThemeProvider({ children }) {
   const [theme, setTheme] = useState(() => {

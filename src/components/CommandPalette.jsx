@@ -7,11 +7,13 @@ import { fmtINR, fmtDate } from '../lib/format.js';
 import { useTheme } from '../hooks/useTheme.jsx';
 import { loadDemoData } from '../db/demo.js';
 import { useToast } from './Toast.jsx';
+import { useConfirm } from './ConfirmDialog.jsx';
 
 export default function CommandPalette({ open, onClose, onAddExpense }) {
   const navigate = useNavigate();
   const { theme, setTheme } = useTheme();
   const { toast } = useToast();
+  const confirm = useConfirm();
   const [q, setQ] = useState('');
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef(null);
@@ -48,7 +50,12 @@ export default function CommandPalette({ open, onClose, onAddExpense }) {
       { id: 'demo', label: 'Load demo data', icon: 'upload',
         onSelect: async () => {
           close();
-          if (!window.confirm('Replace current transactions with the demo dataset?')) return;
+          const ok = await confirm({
+            title: 'Load demo dataset?',
+            message: 'Replaces your transactions with ~6 months of sample data. Your categories are kept.',
+            confirmText: 'Load demo data',
+          });
+          if (!ok) return;
           const n = await loadDemoData();
           toast({ type: 'success', title: `Loaded ${n} demo transactions` });
         },

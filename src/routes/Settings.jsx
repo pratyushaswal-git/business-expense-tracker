@@ -29,6 +29,8 @@ import { INDIAN_STATES, stateByCode } from '../lib/states.js';
 import { useToast } from '../components/Toast.jsx';
 import { useSafeWrite } from '../lib/safeWrite.js';
 import { Skeleton, SkeletonRows } from '../components/Skeleton.jsx';
+import { useCategories } from '../hooks/useCategories.js';
+import { useConfirm } from '../components/ConfirmDialog.jsx';
 
 export default function Settings() {
   // No `[]` default so we can show a skeleton page on cold load. Sub-components
@@ -46,6 +48,7 @@ export default function Settings() {
   const business = useBusiness();
   const { toast } = useToast();
   const safeWrite = useSafeWrite();
+  const confirm = useConfirm();
   const [newName, setNewName] = useState('');
   const [newType, setNewType] = useState('expense');
   const [catError, setCatError] = useState('');
@@ -66,7 +69,13 @@ export default function Settings() {
   }
 
   async function handlePurgeOne(t) {
-    if (!window.confirm(`Permanently delete this ${t.category} transaction? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: `Delete this ${t.category} transaction permanently?`,
+      message: 'This cannot be undone.',
+      confirmText: 'Delete forever',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await safeWrite(
         () => permanentlyDeleteTransaction(t.id),
@@ -77,7 +86,13 @@ export default function Settings() {
 
   async function handleEmptyTrash() {
     if (trash.length === 0) return;
-    if (!window.confirm(`Permanently delete all ${trash.length} item${trash.length === 1 ? '' : 's'} in Trash? This cannot be undone.`)) return;
+    const ok = await confirm({
+      title: `Empty Trash?`,
+      message: `Permanently delete all ${trash.length} item${trash.length === 1 ? '' : 's'}. This cannot be undone.`,
+      confirmText: 'Empty Trash',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await safeWrite(
         () => db.transactions.bulkDelete(trash.map((t) => t.id)),
@@ -113,10 +128,15 @@ export default function Settings() {
       .equals(cat.name)
       .filter((t) => t.type === cat.type)
       .count();
-    const msg = used
-      ? `"${cat.name}" is used by ${used} transaction${used === 1 ? '' : 's'}. Delete the category anyway? Existing transactions will keep the name.`
-      : `Delete category "${cat.name}"?`;
-    if (!window.confirm(msg)) return;
+    const ok = await confirm({
+      title: `Delete "${cat.name}"?`,
+      message: used
+        ? `${used} transaction${used === 1 ? '' : 's'} reference this category. They'll keep the name as a label, but the category will be gone.`
+        : `This category isn't used by any transaction.`,
+      confirmText: 'Delete',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await safeWrite(
         () => db.categories.delete(cat.id),
@@ -126,9 +146,11 @@ export default function Settings() {
   }
 
   async function handleLoadDemo() {
-    const ok = window.confirm(
-      'Replace your transactions with ~6 months of sample data? This will overwrite existing transactions but keep your categories.',
-    );
+    const ok = await confirm({
+      title: 'Load demo dataset?',
+      message: 'Replaces your transactions with ~6 months of sample data. Your categories are kept.',
+      confirmText: 'Load demo data',
+    });
     if (!ok) return;
     setDemoStatus('Loading…');
     try {
@@ -193,12 +215,12 @@ export default function Settings() {
       )}
       {business && (
         <Section title="Recurring transactions">
-          <RecurringCard businessId={business.id} categories={categories} toast={toast} />
+          <RecurringCard businessId={business.id} toast={toast} />
         </Section>
       )}
       {business && (
         <Section title="Monthly budgets">
-          <BudgetsCard businessId={business.id} categories={categories} toast={toast} />
+          <BudgetsCard businessId={business.id} toast={toast} />
         </Section>
       )}
       <Section title="Categories & preferences" defaultOpen>
@@ -607,6 +629,7 @@ function formFromBusiness(b) {
 
 function AccountsCard({ businessId, toast }) {
   const safeWrite = useSafeWrite();
+  const confirm = useConfirm();
   const accounts = useAllAccounts(businessId) || [];
   const transactions = useLiveQuery(() => activeTxns().toArray(), [], []);
   const [newName, setNewName] = useState('');
@@ -659,7 +682,12 @@ function AccountsCard({ businessId, toast }) {
       toast({ type: 'error', title: 'You need at least one active account.' });
       return;
     }
-    if (!window.confirm(`Archive "${a.name}"? Existing transactions keep their reference; you can restore it later.`)) return;
+    const ok = await confirm({
+      title: `Archive "${a.name}"?`,
+      message: 'Existing transactions keep their reference. You can restore it later from the same list.',
+      confirmText: 'Archive',
+    });
+    if (!ok) return;
     try {
       await safeWrite(
         () => archiveAccount(a.id),
@@ -767,6 +795,7 @@ function AccountsCard({ businessId, toast }) {
 
 function PartiesCard({ businessId, toast }) {
   const safeWrite = useSafeWrite();
+  const confirm = useConfirm();
   const parties = useAllParties(businessId) || [];
   const [showArchived, setShowArchived] = useState(false);
   const [editingId, setEditingId] = useState('new');
@@ -822,7 +851,12 @@ function PartiesCard({ businessId, toast }) {
   }
 
   async function handleArchive(p) {
-    if (!window.confirm(`Archive "${p.name}"? Existing transactions keep their reference; restore anytime.`)) return;
+    const ok = await confirm({
+      title: `Archive "${p.name}"?`,
+      message: 'Existing transactions keep their reference. Restore anytime from the "Show archived" toggle.',
+      confirmText: 'Archive',
+    });
+    if (!ok) return;
     try {
       await safeWrite(
         () => archiveParty(p.id),
@@ -860,8 +894,8 @@ function PartiesCard({ businessId, toast }) {
           <div>
             <label className="field-label">Kind</label>
             <div className="type-toggle">
-              <button type="button" className={form.kind === 'client' ? 'active' : ''} onClick={() => setForm({ ...form, kind: 'client' })}>Client</button>
-              <button type="button" className={form.kind === 'vendor' ? 'active' : ''} onClick={() => setForm({ ...form, kind: 'vendor' })}>Vendor</button>
+              <button type="button" data-tone="client" className={form.kind === 'client' ? 'active' : ''} onClick={() => setForm({ ...form, kind: 'client' })}>Client</button>
+              <button type="button" data-tone="vendor" className={form.kind === 'vendor' ? 'active' : ''} onClick={() => setForm({ ...form, kind: 'vendor' })}>Vendor</button>
             </div>
           </div>
           <div>
@@ -974,8 +1008,10 @@ function emptyPartyForm() {
 
 /* ---------------- Recurring rules card ---------------- */
 
-function RecurringCard({ businessId, categories, toast }) {
+function RecurringCard({ businessId, toast }) {
   const safeWrite = useSafeWrite();
+  const confirm = useConfirm();
+  const categories = useCategories(); // { expense: [{name,color}], income: [...] }
   const rules = useRecurringRules(businessId) || [];
   const [editingId, setEditingId] = useState('new');
   const [form, setForm] = useState(emptyRecurringForm(categories));
@@ -1038,7 +1074,13 @@ function RecurringCard({ businessId, categories, toast }) {
   }
 
   async function handleDelete(r) {
-    if (!window.confirm(`Delete recurring "${r.name}"? Past entries it created stay in your ledger.`)) return;
+    const ok = await confirm({
+      title: `Delete recurring "${r.name}"?`,
+      message: 'Past transactions this rule created stay in your ledger. Only the future schedule is removed.',
+      confirmText: 'Delete rule',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await safeWrite(
         () => deleteRecurringRule(r.id),
@@ -1074,8 +1116,8 @@ function RecurringCard({ businessId, categories, toast }) {
           <div>
             <label className="field-label">Type</label>
             <div className="type-toggle">
-              <button type="button" className={form.type === 'expense' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'expense', category: (categories.expense?.[0]?.name) || '' })}>Expense</button>
-              <button type="button" className={form.type === 'income' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'income', category: (categories.income?.[0]?.name) || '' })}>Income</button>
+              <button type="button" data-tone="expense" className={form.type === 'expense' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'expense', category: (categories.expense?.[0]?.name) || '' })}>Expense</button>
+              <button type="button" data-tone="income" className={form.type === 'income' ? 'active' : ''} onClick={() => setForm({ ...form, type: 'income', category: (categories.income?.[0]?.name) || '' })}>Income</button>
             </div>
           </div>
         </div>
@@ -1239,8 +1281,10 @@ function emptyRecurringForm(categories) {
 
 /* ---------------- Budgets card ---------------- */
 
-function BudgetsCard({ businessId, categories, toast }) {
+function BudgetsCard({ businessId, toast }) {
   const safeWrite = useSafeWrite();
+  const confirm = useConfirm();
+  const categories = useCategories(); // { expense: [{name,color}], income: [...] }
   const budgets = useBudgets(businessId) || [];
   const transactions = useLiveQuery(() => activeTxns().toArray(), [], []);
   const [newCategory, setNewCategory] = useState('');
@@ -1278,7 +1322,13 @@ function BudgetsCard({ businessId, categories, toast }) {
   }
 
   async function remove(b) {
-    if (!window.confirm(`Remove budget for "${b.categoryName}"?`)) return;
+    const ok = await confirm({
+      title: `Remove budget for "${b.categoryName}"?`,
+      message: 'Your transactions in this category are untouched — only the monthly cap is removed.',
+      confirmText: 'Remove',
+      tone: 'danger',
+    });
+    if (!ok) return;
     try {
       await safeWrite(
         () => deleteBudget(b.id),

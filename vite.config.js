@@ -9,7 +9,7 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['icon-192.png', 'icon-512.png'],
       manifest: {
-        name: 'Business Expense Tracker',
+        name: 'Business Expense Manager',
         short_name: 'Expenses',
         description: 'Track business income and expenses, offline-first.',
         theme_color: '#0f172a',

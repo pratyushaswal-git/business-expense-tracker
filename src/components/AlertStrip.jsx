@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Icon } from '../lib/icons.jsx';
 
-const STORAGE_KEY = 'ledgerly-dismissed-alerts';
+const STORAGE_KEY = 'bem-dismissed-alerts';
 const DISMISS_DAYS = 7;
 
 function loadDismissed() {

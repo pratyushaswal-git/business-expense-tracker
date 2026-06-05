@@ -55,5 +55,5 @@ export function buildSectionCSV(transactions, granularity = 'monthly') {
 export function exportSectionCSV(transactions, granularity = 'monthly') {
   const csv = buildSectionCSV(transactions, granularity);
   const today = new Date().toISOString().slice(0, 10);
-  downloadCSV(`ledgerly-${granularity}-${today}.csv`, csv);
+  downloadCSV(`expense-report-${granularity}-${today}.csv`, csv);
 }

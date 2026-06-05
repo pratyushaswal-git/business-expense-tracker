@@ -119,7 +119,7 @@ export default function Dashboard({ search = '', onAddExpense, onPrefillAdd }) {
         <div className="card" style={{ minHeight: 340, display: 'grid', placeItems: 'center' }}>
           <EmptyState
             icon="wallet"
-            title="Welcome to Ledgerly"
+            title="Welcome to your ledger"
             sub="You haven't added any transactions yet. Add your first expense or income to see your dashboard come alive."
             action={<button className="btn btn-primary" onClick={onAddExpense}><Icon name="plus" size={14} strokeWidth={2.4} /> Add transaction</button>}
           />

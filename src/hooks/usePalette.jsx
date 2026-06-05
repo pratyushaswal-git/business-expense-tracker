@@ -1,9 +1,9 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 
-// 'default' = current Ledgerly palette
+// 'default' = the standard brand palette
 // 'cb'      = Okabe-Ito 8-color palette (color-blind safe)
 const PaletteContext = createContext({ palette: 'default', setPalette: () => {} });
-const STORAGE_KEY = 'ledgerly-palette';
+const STORAGE_KEY = 'bem-palette';
 
 export function PaletteProvider({ children }) {
   const [palette, setPalette] = useState(() => {

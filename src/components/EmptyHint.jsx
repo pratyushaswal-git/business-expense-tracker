@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Icon } from '../lib/icons.jsx';
 
-const STORAGE_KEY = 'ledgerly-dismissed-hints';
+const STORAGE_KEY = 'bem-dismissed-hints';
 const DISMISS_DAYS = 30;
 
 function loadDismissed() {

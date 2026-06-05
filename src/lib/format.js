@@ -1,4 +1,4 @@
-// INR + date formatting, ported from the Ledgerly design handoff.
+// INR + date formatting helpers.
 
 // fmtINR(n, { compact, paise }) — Indian digit grouping.
 export function fmtINR(n, opts = {}) {

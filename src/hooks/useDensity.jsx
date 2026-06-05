@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 
 const DensityContext = createContext({ density: 'comfortable', setDensity: () => {} });
-const STORAGE_KEY = 'ledgerly-density';
+const STORAGE_KEY = 'bem-density';
 
 export function DensityProvider({ children }) {
   const [density, setDensity] = useState(() => {

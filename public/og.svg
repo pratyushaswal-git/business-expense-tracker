@@ -1,0 +1,64 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 630" width="1200" height="630">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#eef1f6"/>
+      <stop offset="100%" stop-color="#e7eafa"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#5b5bff"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <linearGradient id="grad-text" x1="0" y1="0" x2="0.6" y2="0">
+      <stop offset="0%" stop-color="#5b5bff"/>
+      <stop offset="100%" stop-color="#8b5cf6"/>
+    </linearGradient>
+    <filter id="shadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feGaussianBlur in="SourceAlpha" stdDeviation="12"/>
+      <feOffset dx="0" dy="8"/>
+      <feComponentTransfer><feFuncA type="linear" slope="0.18"/></feComponentTransfer>
+      <feMerge><feMergeNode/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <!-- Background -->
+  <rect width="1200" height="630" fill="url(#bg)"/>
+
+  <!-- Decorative blobs -->
+  <circle cx="1080" cy="120" r="160" fill="#5b5bff" opacity="0.22"/>
+  <circle cx="120" cy="540" r="180" fill="#8b5cf6" opacity="0.18"/>
+
+  <!-- Brand mark -->
+  <g transform="translate(96, 96)" filter="url(#shadow)">
+    <rect width="72" height="72" rx="20" fill="url(#brand)"/>
+    <text x="36" y="52" text-anchor="middle" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="44" font-weight="800" fill="white">₹</text>
+  </g>
+  <text x="190" y="148" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="28" font-weight="800" fill="#0f172a" letter-spacing="-0.02em">Expense Manager</text>
+
+  <!-- Headline -->
+  <text x="96" y="290" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="78" font-weight="800" letter-spacing="-0.035em" fill="#0f172a">
+    <tspan x="96" dy="0">The expense tracker</tspan>
+    <tspan x="96" dy="92">built for </tspan>
+    <tspan fill="url(#grad-text)">Indian SMBs</tspan>
+  </text>
+
+  <!-- Subtitle -->
+  <text x="96" y="498" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="26" font-weight="500" fill="#475569">
+    GST-aware · Offline-first · INR by default
+  </text>
+
+  <!-- Pills -->
+  <g transform="translate(96, 540)" font-family="-apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif" font-size="18" font-weight="700">
+    <g>
+      <rect width="180" height="48" rx="14" fill="#ecebff"/>
+      <text x="90" y="32" text-anchor="middle" fill="#4744d6">PWA · Local-first</text>
+    </g>
+    <g transform="translate(200, 0)">
+      <rect width="160" height="48" rx="14" fill="#e3f6ee"/>
+      <text x="80" y="32" text-anchor="middle" fill="#0e8b5b">No signup</text>
+    </g>
+    <g transform="translate(380, 0)">
+      <rect width="160" height="48" rx="14" fill="#fef3d7"/>
+      <text x="80" y="32" text-anchor="middle" fill="#8a5a0a">No cloud</text>
+    </g>
+  </g>
+</svg>

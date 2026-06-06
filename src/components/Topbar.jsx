@@ -3,10 +3,10 @@ import { useLocation } from 'react-router-dom';
 import { Icon } from '../lib/icons.jsx';
 
 const TITLES = {
-  '/': { h: 'Dashboard', sub: 'Track your business income & expenses.' },
-  '/transactions': { h: 'Transactions', sub: 'Every entry, filtered and searchable.' },
-  '/reports': { h: 'Reports', sub: 'Trends, breakdowns & exports.' },
-  '/settings': { h: 'Settings', sub: 'Categories, currency, data & export.' },
+  '/app': { h: 'Dashboard', sub: 'Track your business income & expenses.' },
+  '/app/transactions': { h: 'Transactions', sub: 'Every entry, filtered and searchable.' },
+  '/app/reports': { h: 'Reports', sub: 'Trends, breakdowns & exports.' },
+  '/app/settings': { h: 'Settings', sub: 'Categories, currency, data & export.' },
 };
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];

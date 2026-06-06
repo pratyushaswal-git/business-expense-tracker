@@ -2,10 +2,10 @@ import { NavLink } from 'react-router-dom';
 import { Icon } from '../lib/icons.jsx';
 
 const NAV = [
-  { to: '/', label: 'Dashboard', icon: 'dashboard', group: 'General', end: true },
-  { to: '/transactions', label: 'Transactions', icon: 'list', group: 'General' },
-  { to: '/reports', label: 'Reports', icon: 'chart', group: 'General' },
-  { to: '/settings', label: 'Settings', icon: 'settings', group: 'Other' },
+  { to: '/app', label: 'Dashboard', icon: 'dashboard', group: 'General', end: true },
+  { to: '/app/transactions', label: 'Transactions', icon: 'list', group: 'General' },
+  { to: '/app/reports', label: 'Reports', icon: 'chart', group: 'General' },
+  { to: '/app/settings', label: 'Settings', icon: 'settings', group: 'Other' },
 ];
 
 const GROUPS = ['General', 'Other'];

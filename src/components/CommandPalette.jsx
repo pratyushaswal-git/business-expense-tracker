@@ -40,13 +40,13 @@ export default function CommandPalette({ open, onClose, onAddExpense }) {
     const fixed = [
       { id: 'add', label: 'Add transaction', hint: 'New entry', icon: 'plus', kbd: 'N',
         onSelect: () => { close(); onAddExpense?.(); }, kw: 'add new transaction expense income' },
-      { id: 'nav-dash', label: 'Go to Dashboard', icon: 'dashboard', onSelect: () => nav('/'), kw: 'home overview' },
-      { id: 'nav-tx', label: 'Go to Transactions', icon: 'list', onSelect: () => nav('/transactions'), kw: 'list table' },
-      { id: 'nav-rep', label: 'Go to Reports', icon: 'chart', onSelect: () => nav('/reports'), kw: 'charts analytics' },
-      { id: 'nav-set', label: 'Go to Settings', icon: 'settings', onSelect: () => nav('/settings'), kw: 'preferences categories trash' },
+      { id: 'nav-dash', label: 'Go to Dashboard', icon: 'dashboard', onSelect: () => nav('/app'), kw: 'home overview' },
+      { id: 'nav-tx', label: 'Go to Transactions', icon: 'list', onSelect: () => nav('/app/transactions'), kw: 'list table' },
+      { id: 'nav-rep', label: 'Go to Reports', icon: 'chart', onSelect: () => nav('/app/reports'), kw: 'charts analytics' },
+      { id: 'nav-set', label: 'Go to Settings', icon: 'settings', onSelect: () => nav('/app/settings'), kw: 'preferences categories trash' },
       { id: 'theme', label: theme === 'dark' ? 'Switch to light theme' : 'Switch to dark theme',
         icon: theme === 'dark' ? 'sun' : 'moon', onSelect: () => { setTheme(theme === 'dark' ? 'light' : 'dark'); close(); }, kw: 'theme dark light mode' },
-      { id: 'trash', label: 'Open Trash', icon: 'trash', onSelect: () => nav('/settings'), kw: 'deleted restore' },
+      { id: 'trash', label: 'Open Trash', icon: 'trash', onSelect: () => nav('/app/settings'), kw: 'deleted restore' },
       { id: 'demo', label: 'Load demo data', icon: 'upload',
         onSelect: async () => {
           close();
@@ -67,7 +67,7 @@ export default function CommandPalette({ open, onClose, onAddExpense }) {
       label: `${t.category} · ${fmtINR(t.amount)}`,
       hint: `${fmtDate(t.date)}${t.note ? ' · ' + t.note : ''}`,
       icon: t.type === 'income' ? 'trendUp' : 'trendDown',
-      onSelect: () => nav('/transactions'),
+      onSelect: () => nav('/app/transactions'),
       kw: `${t.category} ${t.note || ''} ${t.mode || ''} ${t.amount}`,
     }));
 

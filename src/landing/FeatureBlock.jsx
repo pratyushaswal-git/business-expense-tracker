@@ -1,20 +1,20 @@
 import { Icon } from '../lib/icons.jsx';
 
 /**
- * Reusable feature section — image on one side, prose + bullets on the other.
- * Pass `side="right"` to flip the image to the right column (alternating
- * blocks on the home page makes the page rhythm feel intentional).
+ * Reusable feature section — visual on one side, prose + bullets on the other.
+ * Pass `side="right"` to flip the visual to the right column.
  *
- * Image is rendered via <img> with a graceful fallback to a styled placeholder
- * card when the file is missing — useful before Batch 4 ships real screenshots.
+ * Visual content is provided via the `mockup` prop (a React node — typically
+ * one of the components in landing/mockups/Mockups.jsx). Live mockups give
+ * us a feature image that always matches the app's design tokens and stays
+ * crisp at any viewport — no PNG asset pipeline required.
  */
 export default function FeatureBlock({
   eyebrow,
   title,
   blurb,
   bullets,
-  image,
-  imageAlt,
+  mockup,
   side = 'left',
   id,
 }) {
@@ -42,18 +42,7 @@ export default function FeatureBlock({
 
         <div className="lfeat-visual">
           <div className="lfeat-screenshot">
-            <div className="lfeat-screenshot-fallback">
-              <Icon name="dashboard" size={36} strokeWidth={1.4} />
-              <span>{imageAlt || 'Screenshot'}</span>
-            </div>
-            {image && (
-              <img
-                src={image}
-                alt={imageAlt || ''}
-                loading="lazy"
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              />
-            )}
+            {mockup}
           </div>
         </div>
       </div>

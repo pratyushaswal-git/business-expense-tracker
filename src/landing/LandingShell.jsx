@@ -6,15 +6,14 @@ import StandaloneRedirect from './StandaloneRedirect.jsx';
 import Home from '../routes/landing/Home.jsx';
 import Privacy from '../routes/landing/Privacy.jsx';
 import Terms from '../routes/landing/Terms.jsx';
-import Contact from '../routes/landing/Contact.jsx';
 
 /**
  * Marketing-site shell. No Dexie subscriptions, no app hotkeys, no service-worker
  * dependency — pure presentation layer. The StandaloneRedirect handles installed
  * PWAs whose cached start_url is still '/'.
  *
- * Pages: /, /privacy, /terms, /contact. Anything else under '/' falls back to
- * the home page (since the landing routes are mounted under a splat).
+ * Pages: /, /privacy, /terms. The book-a-demo form lives inline on the home
+ * page at #demo — no separate /contact route. Unknown paths fall back to home.
  */
 export default function LandingShell() {
   const { pathname, hash } = useLocation();
@@ -41,7 +40,6 @@ export default function LandingShell() {
           <Route index element={<Home />} />
           <Route path="privacy" element={<Privacy />} />
           <Route path="terms" element={<Terms />} />
-          <Route path="contact" element={<Contact />} />
           <Route path="*" element={<Home />} />
         </Routes>
       </main>

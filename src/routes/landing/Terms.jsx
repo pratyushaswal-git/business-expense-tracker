@@ -1,5 +1,3 @@
-import { Link } from 'react-router-dom';
-
 export default function Terms() {
   return (
     <article className="llegal">
@@ -88,7 +86,7 @@ export default function Terms() {
         <p>
           Questions about these terms?{' '}
           <a href="mailto:pratyush.aswal@gmail.com">pratyush.aswal@gmail.com</a> — or use
-          the <Link to="/contact">contact form</Link>.
+          the <a href="/#demo">demo form</a> on the home page.
         </p>
       </div>
     </article>

@@ -21,21 +21,13 @@ export default function Footer() {
           <Link to="/app/" className="lfooter-link">Try the app</Link>
           <a href="/#features" className="lfooter-link">Features</a>
           <a href="/#faq" className="lfooter-link">FAQ</a>
-          <a
-            href="https://github.com/pratyushaswal-git/business-expense-tracker"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="lfooter-link"
-          >
-            GitHub
-          </a>
+          <a href="/#demo" className="lfooter-link">Book a demo</a>
         </div>
 
         <div className="lfooter-col">
           <div className="lfooter-heading">Legal</div>
           <Link to="/privacy" className="lfooter-link">Privacy Policy</Link>
           <Link to="/terms" className="lfooter-link">Terms &amp; Conditions</Link>
-          <Link to="/contact" className="lfooter-link">Contact</Link>
         </div>
       </div>
 

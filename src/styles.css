@@ -2981,6 +2981,579 @@ svg { display: block; }
   flex-wrap: wrap;
 }
 
+/* ============================================================
+   LANDING — Live React mockups (instead of static screenshots)
+   Each mockup lives in src/landing/mockups/Mockups.jsx.
+   Visual identity comes from the app's design tokens so
+   mockups stay in sync with the real product automatically.
+   ============================================================ */
+.mock {
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  background: var(--page-bg);
+  width: 100%;
+  height: 100%;
+  font-size: 12px;
+  line-height: 1.4;
+  display: flex;
+  flex-direction: column;
+}
+.mock-pad { padding: 18px; gap: 12px; }
+.mock * { box-sizing: border-box; }
+
+/* shared pill */
+.mock-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 9px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  line-height: 1.4;
+}
+.mock-pill--ghost { background: var(--hover-bg); color: var(--text-secondary); }
+.mock-pill--brand { background: var(--brand-soft); color: var(--brand-strong); }
+.mock-pill--ok    { background: var(--success-soft); color: var(--success); }
+.mock-pill--cool  { background: rgba(91, 91, 255, 0.10); color: var(--brand); }
+.mock-pill--mini  { padding: 2px 6px; font-size: 10px; }
+
+/* shared kbd */
+.mock-kbd {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  font-family: 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.mock-kbd--mini { padding: 1px 6px; font-size: 10px; }
+
+/* ---------- Dashboard mockup ---------- */
+.mock-dashboard { padding: 0; gap: 0; }
+.mock-topbar {
+  display: flex;
+  align-items: center;
+  padding: 10px 14px;
+  border-bottom: 1px solid var(--divider);
+  background: var(--shell-bg);
+  flex-shrink: 0;
+}
+.mock-tb-title {
+  font-weight: 800;
+  font-size: 13px;
+  letter-spacing: -0.01em;
+}
+.mock-tb-actions {
+  margin-left: auto;
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.mock-body {
+  padding: 14px;
+  display: grid;
+  gap: 12px;
+  flex: 1;
+  min-height: 0;
+}
+
+.mock-quickadd {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  box-shadow: var(--shadow-card);
+  flex-wrap: wrap;
+}
+.mock-quickadd--lg {
+  padding: 12px 14px;
+  border-radius: 12px;
+  font-size: 14px;
+}
+.mock-quickadd-ico {
+  width: 22px; height: 22px;
+  border-radius: 6px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 14px;
+  flex-shrink: 0;
+}
+.mock-quickadd-text {
+  flex: 1;
+  min-width: 0;
+  color: var(--text-primary);
+  font-weight: 500;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mock-quickadd-kbd {
+  margin-left: auto;
+  padding: 2px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.mock-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+}
+.mock-metric {
+  padding: 8px 10px;
+  border-radius: 10px;
+  min-height: 68px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mock-metric--income   { background: var(--grad-income); }
+.mock-metric--expense  { background: var(--grad-expense); }
+.mock-metric--net      { background: var(--grad-net); }
+.mock-metric--balance  { background: var(--grad-balance); }
+.mock-metric-label {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-primary);
+  opacity: 0.78;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+.mock-metric-value {
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.mock-metric-delta {
+  margin-top: auto;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-secondary);
+}
+.mock-positive { color: var(--success); }
+.mock-negative { color: var(--danger); }
+
+.mock-chart-card {
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  flex: 1;
+  min-height: 0;
+}
+.mock-chart-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.mock-chart-title { font-size: 12px; font-weight: 700; }
+.mock-chart {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 4px;
+  height: 70px;
+  align-items: end;
+}
+.mock-bar-wrap { display: flex; flex-direction: column; align-items: center; height: 100%; gap: 2px; }
+.mock-bar {
+  width: 100%;
+  background: linear-gradient(180deg, var(--brand) 0%, #8b5cf6 100%);
+  border-radius: 4px 4px 0 0;
+  min-height: 4px;
+}
+.mock-bar-label { font-size: 9px; color: var(--text-muted); }
+
+.mock-recent {
+  display: grid;
+  gap: 4px;
+}
+.mock-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+}
+.mock-swatch {
+  width: 22px; height: 22px;
+  border-radius: 6px;
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 11px;
+  color: white;
+  flex-shrink: 0;
+}
+.mock-swatch--inc { background: var(--success); }
+.mock-swatch--exp { background: var(--brand); }
+.mock-row-meta { flex: 1; min-width: 0; }
+.mock-row-cat { font-size: 11px; font-weight: 700; }
+.mock-row-note { font-size: 10px; color: var(--text-muted); }
+.mock-amount {
+  font-size: 12px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.mock-amount--income { color: var(--success); }
+.mock-amount--expense { color: var(--text-primary); }
+
+/* ---------- QuickAdd mockup (preview chips + command palette) ---------- */
+.mock-preview-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding-left: 4px;
+}
+.mock-divider {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 4px 0;
+  font-size: 10px;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+}
+.mock-divider::before, .mock-divider::after {
+  content: '';
+  flex: 1;
+  height: 1px;
+  background: var(--divider);
+}
+
+.mock-cmdk {
+  border-radius: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-pop);
+  overflow: hidden;
+}
+.mock-cmdk-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--divider);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.mock-cmdk-input span:nth-of-type(1) { flex: 1; }
+.mock-cmdk-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.mock-cmdk-item--active {
+  background: var(--brand-soft);
+  color: var(--brand-strong);
+}
+.mock-cmdk-item span:nth-of-type(2) { flex: 1; min-width: 0; }
+.mock-cmdk-ico {
+  width: 22px; height: 22px;
+  border-radius: 6px;
+  background: var(--hover-bg);
+  color: var(--text-secondary);
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 12px;
+  flex-shrink: 0;
+}
+.mock-cmdk-ico--brand { background: var(--brand); color: white; }
+
+/* ---------- GST mockup ---------- */
+.mock-modal {
+  background: var(--card-bg);
+  border-radius: 14px;
+  border: 1px solid var(--card-border);
+  box-shadow: var(--shadow-pop);
+  padding: 14px;
+  display: grid;
+  gap: 10px;
+}
+.mock-modal-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 2px;
+}
+.mock-modal-title { font-size: 13px; font-weight: 800; letter-spacing: -0.01em; }
+.mock-toggle {
+  display: flex;
+  background: var(--hover-bg);
+  border-radius: 8px;
+  padding: 2px;
+  gap: 2px;
+}
+.mock-toggle-btn {
+  flex: 1;
+  padding: 5px 8px;
+  text-align: center;
+  font-size: 11px;
+  font-weight: 700;
+  border-radius: 6px;
+  color: var(--text-secondary);
+}
+.mock-toggle-btn--exp-active {
+  background: var(--danger-soft);
+  color: var(--danger);
+}
+
+.mock-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.mock-field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.mock-field-label { font-size: 10px; font-weight: 700; color: var(--text-primary); }
+.mock-field-input {
+  padding: 7px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--card-border);
+  background: var(--card-bg);
+  font-size: 12px;
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.mock-field-input--big { font-size: 16px; font-weight: 800; }
+
+.mock-gst {
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--card-border);
+  background: var(--hover-bg);
+  display: grid;
+  gap: 8px;
+}
+.mock-gst-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.mock-gst-head svg { color: var(--brand); }
+.mock-gst-preview {
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  display: grid;
+  gap: 3px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.mock-gst-row {
+  display: flex;
+  justify-content: space-between;
+  font-variant-numeric: tabular-nums;
+}
+.mock-gst-row strong { color: var(--text-primary); font-weight: 700; }
+.mock-gst-row--total {
+  margin-top: 3px;
+  padding-top: 5px;
+  border-top: 1px solid var(--divider);
+  color: var(--text-primary);
+  font-weight: 700;
+}
+.mock-gst-hint {
+  margin-top: 4px;
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+/* ---------- Recurring + Budgets mockup ---------- */
+.mock-due {
+  border-radius: 12px;
+  background: var(--warning-soft);
+  border: 1px solid var(--warning);
+  overflow: hidden;
+}
+.mock-due-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: transparent;
+}
+.mock-due-ico {
+  width: 24px; height: 24px;
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.55);
+  color: var(--warning);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+}
+.mock-due-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  flex: 1;
+  min-width: 0;
+}
+.mock-due-text strong { font-size: 12px; color: var(--text-primary); }
+.mock-due-text span { font-size: 10px; color: var(--text-secondary); }
+.mock-due-body {
+  padding: 0 10px 10px;
+  display: grid;
+  gap: 5px;
+  background: var(--card-bg);
+  border-top: 1px solid rgba(0, 0, 0, 0.06);
+  padding-top: 8px;
+}
+.mock-due-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 9px;
+  border-radius: 8px;
+  background: var(--hover-bg);
+}
+.mock-due-meta { flex: 1; min-width: 0; }
+.mock-due-name { font-size: 11px; font-weight: 700; }
+.mock-due-sub { font-size: 10px; color: var(--text-muted); margin-top: 1px; }
+
+.mock-budgets {
+  padding: 12px;
+  border-radius: 12px;
+  background: var(--card-bg);
+  border: 1px solid var(--card-border);
+  display: grid;
+  gap: 10px;
+}
+.mock-budgets-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+.mock-budget { display: grid; gap: 3px; font-size: 11px; }
+.mock-budget-head { display: flex; justify-content: space-between; font-weight: 700; }
+.mock-budget-pct { font-variant-numeric: tabular-nums; }
+.mock-budget-pct--ok   { color: var(--success); }
+.mock-budget-pct--warn { color: var(--warning); }
+.mock-budget-pct--over { color: var(--danger); }
+.mock-budget-bar { height: 6px; border-radius: 3px; background: var(--hover-bg); overflow: hidden; }
+.mock-budget-fill { height: 100%; border-radius: 3px; }
+.mock-budget-fill--ok   { background: var(--success); }
+.mock-budget-fill--warn { background: var(--warning); }
+.mock-budget-fill--over { background: var(--danger); }
+.mock-budget-foot {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- Multi-account + Reports mockup ---------- */
+.mock-accounts {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+.mock-acct {
+  padding: 10px;
+  border-radius: 10px;
+  background: var(--hover-bg);
+  border: 1px solid var(--card-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+.mock-acct-head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.mock-acct-ico {
+  width: 24px; height: 24px;
+  border-radius: 7px;
+  background: var(--brand-soft);
+  color: var(--brand);
+  display: grid;
+  place-items: center;
+  font-weight: 800;
+  font-size: 13px;
+  flex-shrink: 0;
+}
+.mock-acct-name {
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.mock-acct-kind { font-size: 9px; color: var(--text-muted); }
+.mock-acct-bal {
+  font-size: 14px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  color: var(--success);
+  letter-spacing: -0.01em;
+}
+
+.mock-line { display: flex; flex-direction: column; gap: 8px; }
+.mock-line-svg {
+  width: 100%;
+  height: 100px;
+  display: block;
+}
+.mock-line-legend {
+  display: flex;
+  gap: 12px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.mock-line-legend span { display: inline-flex; align-items: center; gap: 5px; }
+.mock-line-legend i {
+  width: 8px; height: 8px;
+  border-radius: 2px;
+  display: inline-block;
+}
+
+/* ---------- Mockup wrapper sizing (override the old placeholder styles) ---------- */
+.lhero-screenshot-body { min-height: auto; padding: 0; background: var(--page-bg); }
+.lhero-screenshot-body .mock { border-radius: 0; }
+.lfeat-screenshot { min-height: auto; padding: 0; background: var(--card-bg); }
+.lfeat-screenshot .mock { background: var(--card-bg); border-radius: 14px; }
+
+/* Hide the old fallback placeholders — mockups always render now */
+.lhero-screenshot-fallback,
+.lfeat-screenshot-fallback { display: none !important; }
+
+/* Mobile scale-down for dense mockups so they don't overflow tight viewports */
+@media (max-width: 600px) {
+  .mock { font-size: 11px; }
+  .mock-pad { padding: 14px; gap: 10px; }
+  .mock-metrics { grid-template-columns: repeat(2, 1fr); }
+  .mock-accounts { grid-template-columns: 1fr; }
+  .mock-acct { flex-direction: row; align-items: center; justify-content: space-between; }
+  .mock-acct-bal { font-size: 13px; }
+}
+
 /* ---------- Contact form ---------- */
 .lcform-header {
   text-align: center;

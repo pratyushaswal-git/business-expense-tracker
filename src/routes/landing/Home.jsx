@@ -7,6 +7,12 @@ import HowItWorks from '../../landing/HowItWorks.jsx';
 import FAQ from '../../landing/FAQ.jsx';
 import ContactForm from '../../landing/ContactForm.jsx';
 import PortfolioCTA from '../../landing/PortfolioCTA.jsx';
+import {
+  QuickAddMockup,
+  GstMockup,
+  RecurringMockup,
+  AccountsMockup,
+} from '../../landing/mockups/Mockups.jsx';
 
 const FEATURES = [
   {
@@ -16,8 +22,7 @@ const FEATURES = [
     title: 'Add transactions in seconds, not minutes',
     blurb:
       'A one-line quick-add bar that understands how Indian SMBs actually talk to their books.',
-    image: '/screenshots/quick-add.png',
-    imageAlt: 'Quick-add bar parsing "1.2k swiggy food upi" into amount, category and mode chips',
+    mockup: <QuickAddMockup />,
     bullets: [
       {
         title: 'Quick-add parser',
@@ -47,8 +52,7 @@ const FEATURES = [
     title: 'GST that doesn’t get in the way',
     blurb:
       'Opt in if you’re registered. Skip it if you’re not. The app adapts to either workflow.',
-    image: '/screenshots/gst-modal.png',
-    imageAlt: 'Add Transaction modal with GST section expanded showing 18% rate and CGST/SGST split preview',
+    mockup: <GstMockup />,
     bullets: [
       {
         title: 'Opt-in per business',
@@ -78,8 +82,7 @@ const FEATURES = [
     title: 'Set rules once, let the app remind you',
     blurb:
       'Rent, retainers, SaaS subscriptions, monthly salaries — schedule them once and approve as they come due.',
-    image: '/screenshots/recurring.png',
-    imageAlt: 'Dashboard widget showing recurring transactions due, with Approve, Skip and Approve all buttons',
+    mockup: <RecurringMockup />,
     bullets: [
       {
         title: 'Four cadences',
@@ -109,8 +112,7 @@ const FEATURES = [
     title: 'Multiple accounts. Real reports. Clean exports.',
     blurb:
       'From a single cash drawer to multiple bank accounts — the ledger scales without bloat.',
-    image: '/screenshots/reports.png',
-    imageAlt: 'Reports page with income vs expense trend, top categories and payment-mode breakdown',
+    mockup: <AccountsMockup />,
     bullets: [
       {
         title: 'Opt-in multi-account',

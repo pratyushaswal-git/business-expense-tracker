@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { Icon } from '../lib/icons.jsx';
 
 /**
@@ -42,7 +42,6 @@ export default function LandingNav() {
         <nav className={`lnav-links ${open ? 'lnav-links--open' : ''}`}>
           <a href="/#features" className="lnav-link" onClick={closeDrawer}>Features</a>
           <a href="/#faq" className="lnav-link" onClick={closeDrawer}>FAQ</a>
-          <NavLink to="/contact" className="lnav-link" onClick={closeDrawer}>Contact</NavLink>
           <a href="/#demo" className="lnav-link lnav-link--cta" onClick={closeDrawer}>Book a demo</a>
           <Link to="/app/" className="lnav-link lnav-link--app" onClick={closeDrawer}>
             Try the app

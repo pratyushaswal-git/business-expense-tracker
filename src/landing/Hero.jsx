@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Icon } from '../lib/icons.jsx';
+import { DashboardMockup } from './mockups/Mockups.jsx';
 
 /**
  * Above-the-fold hero. Two-column layout on ≥820px, stacked below.
@@ -54,16 +55,7 @@ export default function Hero() {
               <span className="lhero-screenshot-url">app/dashboard</span>
             </div>
             <div className="lhero-screenshot-body">
-              <div className="lhero-screenshot-fallback">
-                <Icon name="dashboard" size={48} strokeWidth={1.4} />
-                <span>Dashboard preview</span>
-              </div>
-              <img
-                src="/screenshots/dashboard.png"
-                alt="Business Expense Manager dashboard with metric cards, charts and recent transactions"
-                loading="eager"
-                onError={(e) => { e.currentTarget.style.display = 'none'; }}
-              />
+              <DashboardMockup />
             </div>
           </div>
           <div className="lhero-blob lhero-blob--a" aria-hidden="true" />

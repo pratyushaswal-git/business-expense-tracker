@@ -5,6 +5,7 @@ import TrustLine from '../../landing/TrustLine.jsx';
 import FeatureBlock from '../../landing/FeatureBlock.jsx';
 import HowItWorks from '../../landing/HowItWorks.jsx';
 import FAQ from '../../landing/FAQ.jsx';
+import ContactForm from '../../landing/ContactForm.jsx';
 import PortfolioCTA from '../../landing/PortfolioCTA.jsx';
 
 const FEATURES = [
@@ -183,37 +184,11 @@ export default function Home() {
       <HowItWorks />
       <FAQ />
 
-      {/* Final demo CTA — Batch 2 shows a clean placeholder; Batch 3 wires the real form here */}
-      <section className="ldemo" id="demo">
-        <div className="ldemo-inner">
-          <span className="lfeat-eyebrow">Book a demo</span>
-          <h2 className="ldemo-title">See it on your numbers</h2>
-          <p className="ldemo-blurb">
-            Want a 15-minute walkthrough tailored to your business? Drop your details and
-            I&rsquo;ll get back the same day.
-          </p>
-          <div className="ldemo-placeholder">
-            <Icon name="info" size={16} strokeWidth={2.2} />
-            <span>
-              Contact form coming in the next update. For now,{' '}
-              <Link to="/contact" className="ldemo-placeholder-link">
-                use the contact page
-              </Link>{' '}
-              or try the app directly.
-            </span>
-          </div>
-          <div className="ldemo-fallback-ctas">
-            <Link to="/app/" className="lhero-cta lhero-cta--primary">
-              Try the app
-              <Icon name="arrow" size={14} strokeWidth={2.4} />
-            </Link>
-            <Link to="/contact" className="lhero-cta lhero-cta--secondary">
-              Contact me
-              <Icon name="arrow" size={14} strokeWidth={2.4} />
-            </Link>
-          </div>
-        </div>
-      </section>
+      <ContactForm
+        id="demo"
+        title="See it on your numbers"
+        blurb="Want a 15-minute walkthrough tailored to your business? Drop your details and I'll get back to you within a business day or two."
+      />
 
       <PortfolioCTA />
     </>

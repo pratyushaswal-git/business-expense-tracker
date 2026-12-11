@@ -1,96 +1,93 @@
 # Business Expense Manager
 
-Offline-first expense tracker for Indian SMBs. PWA, INR-by-default, GST when you need it.
-Built with React + Vite + Dexie (IndexedDB).
+An offline-first income and expense tracker for small businesses and freelancers in India. Amounts are in
+rupees, GST is there when you need it and hidden when you don't, and nothing leaves your device: every
+record is stored in the browser (IndexedDB) and the app installs and works offline as a PWA.
 
-- **App:** `/app/*` — Dashboard, Transactions, Reports, Settings
-- **Marketing site:** `/` — Hero, features, Privacy, Terms, Contact
+**Live:** https://business-expense-tracker-nine.vercel.app (the app itself is at `/app`)
 
 ---
 
-## Local development
+## Features
+
+- **Dashboard:** balance across accounts, monthly income, expenses and profit, a monthly trend, top
+  categories, budgets and recurring items that are due.
+- **Transactions:** a fast table with search, filters and tags. Add from anywhere with `N`, open the command
+  palette with `⌘K` / `Ctrl+K`, or use quick-add. Deleting moves a row to a 30-day trash instead of erasing it.
+- **GST done properly:** choose during onboarding whether you're GST-registered (or decide later). Pick a
+  rate (0, 5, 12, 18 or 28%) and the app splits it into CGST and SGST when you and the client or vendor are in
+  the same state, or charges IGST when you're not. The party's GSTIN is copied onto each transaction, so old
+  reports don't change when a contact is edited.
+- **Clients and vendors**, several accounts and tags. Quick-add understands
+  payment words like "gpay" or "card" and files them under the right mode.
+- **Recurring transactions** (weekly, every N weeks, monthly, yearly or every N days) and **monthly budgets per
+  category**, shown as green, amber or red bars.
+- **Reports** by month, quarter or year, with CSV export.
+- **Settings:** light and dark themes, colour palettes, compact or comfortable density, alerts.
+- **Marketing site** at `/` with live UI mockups, privacy and terms pages, and a demo-request form.
+
+## How it's built
+
+| | |
+|---|---|
+| UI | React 18, React Router 6 |
+| Build | Vite 5 |
+| Storage | Dexie (IndexedDB), with versioned schema migrations |
+| Offline | Workbox through `vite-plugin-pwa`, scoped to `/app/` |
+| Charts | Hand-written SVG, no chart library |
+| Styling | Tailwind CSS and one design-token stylesheet shared by the app and the landing page |
+| Contact form | A Vercel Edge function that sends email through Resend |
+| Hosting | Vercel, with a strict Content-Security-Policy in `vercel.json` |
+
+Some decisions worth pointing out:
+
+- **No backend for your data.** Only the demo-request form talks to a server. The database schema has
+  been migrated five times in place (`src/db/db.js`), so existing users keep their data across upgrades.
+- **Two apps in one deploy.** The marketing site and the app share one build. The PWA manifest is scoped to
+  `/app/`, so the installed app opens straight into the dashboard, and installs that cached the old start
+  URL are redirected there.
+- **Small, dependency-free helpers** in `src/lib/`: GST maths (`gst.js`), cadence maths for recurring entries
+  (`rrule.js`), an RFC 4180 CSV writer (`csv.js`), period bucketing for reports (`period.js`), and
+  `safeWrite`, which wraps every database write with success and error toasts.
+- **Checked on a 375px phone:** the transactions table becomes cards and the settings sections collapse.
+
+## Run it locally
+
+You need Node 18+.
 
 ```bash
 npm install
-npm run dev      # http://localhost:5173
-npm run build    # production build → dist/
-npm run preview  # serve the built dist/ locally
+npm run dev       # http://localhost:5173
+npm run build     # production build into dist/
+npm run preview   # serve the build locally
 ```
 
-The app has no backend dependency for normal use — everything is in IndexedDB.
-The contact form on the marketing site posts to a Vercel Edge function
-(`api/contact.js`) which calls [Resend](https://resend.com) to deliver the email.
-
----
-
-## Environment variables (production only)
-
-The contact form needs these set in **Vercel → Project Settings → Environment Variables**.
-Local dev doesn't need them unless you want to test form submission end-to-end (use
-`vercel dev` to run the Edge function locally with env vars from `.env.local`).
-
-| Name             | Required | Default                  | Purpose |
-|------------------|----------|--------------------------|---------|
-| `RESEND_API_KEY` | yes      | —                        | `re_xxx` from [resend.com/api-keys](https://resend.com/api-keys). |
-| `TO_EMAIL`       | no       | `pratyush.aswal@gmail.com` | Where demo requests are delivered. |
-| `FROM_EMAIL`     | no       | `onboarding@resend.dev`   | Resend's shared sender works without domain verification. Swap to `noreply@<your-domain>` once you've verified a custom domain in Resend. |
-
-Email subject lines are always prefixed with `[Expense Manager]` so they're easy
-to filter in your inbox.
-
----
+The app needs no environment variables. The demo-request form needs `RESEND_API_KEY` in Vercel (optionally
+`TO_EMAIL` and `FROM_EMAIL`); use `vercel dev` to run the Edge function locally.
 
 ## Project layout
 
 ```
-api/
-  contact.js              Vercel Edge function (Resend integration)
+api/contact.js            # Edge function: demo requests → Resend
 src/
-  App.jsx                 Thin top-level router (/app/* vs /*)
-  main.jsx                React root + Providers (Theme, Density, Palette, Toast, Confirm)
-  components/             App-side UI (modals, table, sidebar, topbar, charts, widgets)
-  components/AppShell.jsx Layout for /app/* (sidebar + topbar + outlet + global modals)
-  landing/                Marketing site (LandingNav, Hero, FeatureBlock, Footer, ContactForm…)
-  routes/                 App pages (Dashboard, Transactions, Reports, Settings)
-  routes/landing/         Marketing pages (Home, Privacy, Terms, Contact)
-  hooks/                  Dexie-bound React hooks
-  lib/                    Pure helpers (format, gst, alerts, safeWrite, icons, …)
-  db/                     Dexie schema + seed + demo data
-  styles.css              Single design-token sheet for the whole app + landing
-public/
-  icon-192.png, icon-512.png   PWA icons
-  screenshots/                 Marketing screenshots (captured from the running app)
-vite.config.js            Vite + vite-plugin-pwa (manifest scope = /app/)
-vercel.json               SPA rewrites, CSP, cache headers
+├── App.jsx               # routes: marketing site at /, app at /app/*
+├── routes/               # Dashboard, Transactions, Reports, Settings
+├── routes/landing/       # Home, Privacy, Terms
+├── components/           # modals, table, command palette, quick-add, onboarding, charts
+├── landing/              # marketing sections and mockups
+├── db/                   # Dexie schema and migrations, seed and demo data
+├── hooks/                # Dexie-backed React hooks
+├── lib/                  # GST, recurrence, CSV, formatting, alerts, safeWrite
+└── styles.css            # design tokens
+vite.config.js            # Vite and PWA manifest
+vercel.json               # SPA rewrites, CSP, cache headers
 ```
 
----
+## Author
 
-## Deployment
+Built by [Pratyush](https://pratyushbuilds.com/engineering), a software engineer in Hyderabad, India.
 
-The repo is deploy-ready on Vercel:
+## License
 
-```bash
-vercel --prod
-```
-
-After the first deploy, set `RESEND_API_KEY` in the Vercel dashboard, then redeploy
-(or trigger a deploy by pushing). The marketing site lives at `/`, the app at `/app/`.
-
-The PWA manifest is scoped to `/app/`, so new installs open straight to the app.
-Already-installed PWAs whose cached `start_url` is `/` are bounced to `/app/` by
-the landing's `StandaloneRedirect` component (display-mode check).
-
----
-
-## Tech
-
-| Layer         | Choice                                    |
-|---------------|-------------------------------------------|
-| Framework     | React 18 + Vite                           |
-| Storage       | Dexie.js (IndexedDB)                      |
-| Routing       | React Router v6 (with v7 future flags on) |
-| Charts        | Hand-written SVG (no Recharts)            |
-| Offline       | Workbox via vite-plugin-pwa               |
-| Contact form  | Resend (Vercel Edge function)             |
-| Deploy        | Vercel                                    |
+© Pratyush. The source is public to read and learn from. It is not licensed for reuse or
+redistribution.
